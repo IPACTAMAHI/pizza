@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmx1jjpl7hhzz2",
+    "at": 1795938725707,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Замес на 80шт"
+  },
+  {
+    "id": "pmx1jjnx8bets0",
+    "at": 1795938723548,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx08uhyyvsmbp",
     "at": 1795860287098,
     "who": "Разработчик",
@@ -3575,24 +3593,6 @@
   {
     "id": "pmtzqhne82ijd6",
     "at": 1789299107504,
-    "who": "Админ Александр Переверзев",
-    "whoId": "D32A-99B4",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
-  },
-  {
-    "id": "pmtzqhli3m5qk2",
-    "at": 1789299105051,
-    "who": "Админ Александр Переверзев",
-    "whoId": "D32A-99B4",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmtznpnvljofdj",
-    "at": 1789294442529,
     "who": "Админ Александр Переверзев",
     "whoId": "D32A-99B4",
     "venue": "🏠 Route 20",
