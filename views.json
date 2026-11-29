@@ -1,5 +1,32 @@
 [
   {
+    "id": "pmx25o1vp3qgip",
+    "at": 1795975879813,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Котлета бургер"
+  },
+  {
+    "id": "pmx25nz4ye0d6i",
+    "at": 1795975876258,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
+    "id": "pmx1xxxrmj4d38",
+    "at": 1795962904114,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx1t1b4nr0aax",
     "at": 1795954663319,
     "who": "Разработчик",
@@ -3571,32 +3598,5 @@
     "what": "Горячий цех",
     "who": "Натали",
     "whoId": "K918-S0EF"
-  },
-  {
-    "at": 1789323121309,
-    "id": "pmu04sckdbcw7z",
-    "kind": "purchase",
-    "venue": "🏠 Route 20",
-    "what": "вкладка закупки",
-    "who": "Натали",
-    "whoId": "K918-S0EF"
-  },
-  {
-    "at": 1789323107375,
-    "id": "pmu04s1tbrxtzg",
-    "kind": "section",
-    "venue": "🏠 Route 20",
-    "what": "Горячий цех",
-    "who": "Натали",
-    "whoId": "K918-S0EF"
-  },
-  {
-    "id": "pmu03kt3cm5jef",
-    "at": 1789321089864,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Соус винегрет"
   }
 ]
