@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmx1t1b4nr0aax",
+    "at": 1795954663319,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Груша карамель"
+  },
+  {
+    "id": "pmx1t18vmd5v5i",
+    "at": 1795954660402,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx1jjpl7hhzz2",
     "at": 1795938725707,
     "who": "Разработчик",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Соус винегрет"
-  },
-  {
-    "id": "pmu03knbn94n99",
-    "at": 1789321082387,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmtzqhne82ijd6",
-    "at": 1789299107504,
-    "who": "Админ Александр Переверзев",
-    "whoId": "D32A-99B4",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
   }
 ]
