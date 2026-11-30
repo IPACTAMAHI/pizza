@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmx3d9rjy4pkh6",
+    "at": 1796049116350,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "photo",
+    "what": "Домашний майонез 1кг"
+  },
+  {
+    "id": "pmx3d9p21p919b",
+    "at": 1796049113113,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Домашний майонез 1кг"
+  },
+  {
     "id": "pmx3d94i3vy2td",
     "at": 1796049086475,
     "who": "Разработчик",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Замес на 40шт"
-  },
-  {
-    "id": "pmu2b8ts2v8nkc",
-    "at": 1789454900162,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmu07lhodttsmo",
-    "at": 1789327840189,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
   }
 ]
