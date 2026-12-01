@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmx4nyqwal2zse",
+    "at": 1796127544234,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Соус винегрет"
+  },
+  {
+    "id": "pmx4nyo0qt4x9z",
+    "at": 1796127540506,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx4njulksslxh",
     "at": 1796126849192,
     "who": "Разработчик",
@@ -3577,24 +3595,6 @@
     "at": 1789550085516,
     "who": "Разработчик",
     "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmu37us7ycp58m",
-    "at": 1789509672286,
-    "who": "Админ Александр Переверзев",
-    "whoId": "D32A-99B4",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
-  },
-  {
-    "id": "pmu37uqeujlr2a",
-    "at": 1789509669942,
-    "who": "Админ Александр Переверзев",
-    "whoId": "D32A-99B4",
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
