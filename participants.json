@@ -34,7 +34,10 @@
     "role": "viewer",
     "roles": [
       "tab:main"
-    ]
+    ],
+    "revoked": true,
+    "revokedAt": 1796389802759,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "N2R6-4GHG",
