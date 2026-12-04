@@ -52,7 +52,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,600&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261204e">
+<link rel="stylesheet" href="styles.css?v=20261204f">
 </head>
 <body>
 
@@ -422,13 +422,16 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
       <span>🤖 Бот для привязки Telegram при регистрации</span>
     </div>
     <p class="admin-panel-hint">
-      Необязательно. Укажите username своего бота (без @) — тогда кнопка «Привязать Telegram» на экране
-      регистрации покажет официальный вход через Telegram: человек подтверждает его в самом Telegram, и в
-      списке участников появляется его настоящий аккаунт. Чтобы кнопка работала, в @BotFather у бота нужно
-      указать домен сайта командой /setdomain. Без бота человек просто вписывает свой @username.
+      Укажите <strong>ID бота</strong> — это цифры до двоеточия в его токене (например 7123456789). Сам токен
+      не нужен: если вставить его целиком, сохранится только ID. Тогда кнопка «Привязать Telegram» откроет
+      подтверждение в Telegram, и человек вернётся на регистрацию уже с привязанным аккаунтом.<br>
+      <strong>Обязательно:</strong> в @BotFather отправьте боту <code>/setdomain</code> и укажите домен сайта
+      (<code>ipactamahi.github.io</code>) — без этого Telegram отвечает «Bot domain invalid».
+      Без бота человек просто вписывает свой @username.
     </p>
     <div class="admin-input-row">
-      <input type="text" id="admin-telegram-bot" placeholder="route20_bot" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <input type="text" id="admin-telegram-bot" placeholder="ID бота, например 7123456789" style="flex:1" inputmode="numeric" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button class="btn btn-ghost btn-sm" onclick="fillTelegramBotIdFromToken()" title="Взять ID из токена бота, сохранённого на этом устройстве (кнопка «🤖 Бот» в закупке)">🔑 Из токена</button>
       <button class="btn btn-primary btn-sm" onclick="saveTelegramLoginBot()">💾 Сохранить</button>
     </div>
   </div>
@@ -793,7 +796,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
      секунду покажется светлый экран. */
   try { document.documentElement.setAttribute('data-theme', localStorage.getItem('r20_theme') || 'light'); } catch (e) {}
 </script>
-<script src="app.js?v=20261204e"></script>
+<script src="app.js?v=20261204f"></script>
 
 
 

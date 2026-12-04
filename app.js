@@ -753,12 +753,17 @@ async function loadMyProfile() {
 }
 
 /* ---------- Telegram при регистрации ----------
-   Если в админ-панели указан бот для входа (siteConfig.telegramLoginBot),
-   кнопка «Привязать Telegram» показывает официальную кнопку Telegram
-   Login: человек подтверждает вход в самом Telegram, и сайт получает его
-   id и @username. Без бота (или если виджет не открывается) можно просто
-   вписать @username — его хватит, чтобы написать человеку. */
+   Если в админ-панели указан ID бота (siteConfig.telegramLoginBotId),
+   кнопка «Привязать Telegram» открывает страницу подтверждения самого
+   Telegram (oauth.telegram.org). Человек нажимает там «Принять», и
+   Telegram возвращает его обратно на регистрацию с id и @username.
+   Это обычный переход по странице, а не всплывающее окно — поэтому
+   работает и на iPhone, и во встроенных браузерах. Всё, что человек
+   уже вписал в форму, сохраняется и подставляется обратно.
+   Без бота (или если подтверждение не открылось) можно просто вписать
+   @username — его хватит, чтобы написать человеку. */
 var pendingTelegram = null;
+const AUTH_DRAFT_KEY = 'r20_auth_draft';
 
 function telegramDisplay(tg) {
   if (!tg) return '';
@@ -788,14 +793,12 @@ function renderAuthTelegramState() {
   var status = $('auth-tg-status');
   var btn = $('auth-tg-btn');
   var manual = $('auth-tg-manual');
-  var widget = $('auth-tg-widget');
   if (!status || !btn) return;
   if (pendingTelegram) {
     status.innerHTML = '<span class="auth-tg-linked">✅ Привязан: <strong>' + esc(telegramDisplay(pendingTelegram)) + '</strong></span>' +
       ' <button type="button" class="auth-link" onclick="unlinkAuthTelegram()">отвязать</button>';
     btn.style.display = 'none';
     if (manual) manual.style.display = 'none';
-    if (widget) widget.innerHTML = '';
   } else {
     status.innerHTML = '';
     btn.style.display = '';
@@ -809,37 +812,124 @@ function unlinkAuthTelegram() {
   renderAuthTelegramState();
 }
 
-function authLinkTelegram() {
+function telegramBotId() {
+  var raw = String(siteConfig.telegramLoginBotId || '').trim();
+  var id = raw.split(':')[0].replace(/\D/g, '');
+  return id;
+}
+
+function showManualTelegram(noteText) {
   var manual = $('auth-tg-manual');
-  var widget = $('auth-tg-widget');
-  var bot = normalizeTelegramUsername(siteConfig.telegramLoginBot || '');
-  if (bot && widget) {
-    widget.innerHTML = '';
-    var s = document.createElement('script');
-    s.async = true;
-    s.src = 'https://telegram.org/js/telegram-widget.js?22';
-    s.setAttribute('data-telegram-login', bot);
-    s.setAttribute('data-size', 'large');
-    s.setAttribute('data-radius', '10');
-    s.setAttribute('data-userpic', 'false');
-    s.setAttribute('data-request-access', 'write');
-    s.setAttribute('data-onauth', 'onAuthTelegram(user)');
-    widget.appendChild(s);
-    if (manual) {
-      manual.style.display = '';
-      var note = $('auth-tg-manual-note');
-      if (note) note.textContent = 'Кнопка Telegram не появилась или не открывается? Впишите свой @username:';
-    }
-  } else if (manual) {
-    manual.style.display = '';
-    var note2 = $('auth-tg-manual-note');
-    if (note2) note2.textContent = 'Впишите свой @username из Telegram (Настройки → Имя пользователя):';
-    var input = $('auth-tg-username');
-    if (input) setTimeout(function() { input.focus(); }, 30);
+  if (!manual) return;
+  manual.style.display = '';
+  var note = $('auth-tg-manual-note');
+  if (note) note.textContent = noteText;
+  var input = $('auth-tg-username');
+  if (input) setTimeout(function() { input.focus(); input.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 30);
+}
+
+function saveAuthDraft() {
+  var draft = {};
+  ['auth-reg-name', 'auth-reg-phone', 'auth-reg-venue', 'auth-reg-section', 'auth-reg-login', 'auth-tg-username'].forEach(function(id) {
+    var el = $(id);
+    if (el) draft[id] = el.value;
+  });
+  try { sessionStorage.setItem(AUTH_DRAFT_KEY, JSON.stringify(draft)); } catch (e) {}
+}
+
+function restoreAuthDraft() {
+  var draft = null;
+  try { draft = JSON.parse(sessionStorage.getItem(AUTH_DRAFT_KEY) || 'null'); sessionStorage.removeItem(AUTH_DRAFT_KEY); } catch (e) {}
+  if (!draft) return false;
+  if ($('auth-reg-venue') && draft['auth-reg-venue']) { $('auth-reg-venue').value = draft['auth-reg-venue']; renderAuthSectionOptions(); }
+  Object.keys(draft).forEach(function(id) {
+    if (id === 'auth-reg-venue') return;
+    var el = $(id);
+    if (el && draft[id] != null) el.value = draft[id];
+  });
+  return true;
+}
+
+/* Старая настройка — только имя бота, без ID: показываем официальную
+   кнопку Telegram Login (виджет). Работает так же, при заданном домене. */
+function showTelegramWidget(botName) {
+  var holder = $('auth-tg-widget');
+  if (!holder) {
+    var btn = $('auth-tg-btn');
+    if (!btn) return;
+    btn.insertAdjacentHTML('afterend', '<div id="auth-tg-widget" class="auth-tg-widget"></div>');
+    holder = $('auth-tg-widget');
+  }
+  holder.innerHTML = '';
+  var sc = document.createElement('script');
+  sc.async = true;
+  sc.src = 'https://telegram.org/js/telegram-widget.js?22';
+  sc.setAttribute('data-telegram-login', botName);
+  sc.setAttribute('data-size', 'large');
+  sc.setAttribute('data-radius', '10');
+  sc.setAttribute('data-userpic', 'false');
+  sc.setAttribute('data-request-access', 'write');
+  sc.setAttribute('data-onauth', 'onAuthTelegram(user)');
+  sc.onerror = function() { showToast('⚠️ Telegram не загрузился — впишите @username вручную'); };
+  holder.appendChild(sc);
+  showManualTelegram('Если кнопка Telegram выше не появилась или пишет «Bot domain invalid» — впишите свой @username:');
+}
+
+function authLinkTelegram() {
+  var botId = telegramBotId();
+  var botName = normalizeTelegramUsername(siteConfig.telegramLoginBot || '');
+  if (!botId && botName) { showTelegramWidget(botName); return; }
+  if (!botId) {
+    showManualTelegram('Впишите свой @username из Telegram (Telegram → Настройки → Имя пользователя):');
+    showToast('✈️ Впишите свой @username ниже');
+    return;
+  }
+  // Пароль не сохраняем — его человек впишет заново.
+  saveAuthDraft();
+  var back = location.href.split('#')[0];
+  var url = 'https://oauth.telegram.org/auth?bot_id=' + encodeURIComponent(botId) +
+    '&origin=' + encodeURIComponent(location.origin) +
+    '&request_access=write&embed=0' +
+    '&return_to=' + encodeURIComponent(back);
+  showToast('✈️ Открываю Telegram…');
+  location.href = url;
+}
+
+/* Telegram вернул человека с результатом в адресе: #tgAuthResult=<base64>. */
+function readTelegramAuthResult() {
+  var m = /[#&]tgAuthResult=([^&]+)/.exec(location.hash || '');
+  if (!m) return null;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  try {
+    var b64 = decodeURIComponent(m[1]).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    var json = decodeURIComponent(Array.prototype.map.call(atob(b64), function(c) {
+      return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+    }).join(''));
+    var data = JSON.parse(json);
+    return (data && data.id) ? data : null;
+  } catch (e) {
+    console.warn('tgAuthResult:', e);
+    return null;
   }
 }
 
-/* Вызывается виджетом Telegram после подтверждения входа. */
+/* После возврата из Telegram: открываем регистрацию, возвращаем
+   вписанное и отмечаем Telegram привязанным. */
+function applyTelegramReturn() {
+  var hadResult = /tgAuthResult=/.test(location.hash || '');
+  var tg = readTelegramAuthResult();
+  var restored = restoreAuthDraft();
+  if (!hadResult && !restored) return;
+  switchAuthTab('register');
+  if (tg) {
+    onAuthTelegram(tg);
+  } else if (hadResult) {
+    showManualTelegram('Не получилось подтвердить через Telegram. Впишите свой @username:');
+  }
+}
+
+/* Вызывается после подтверждения в Telegram. */
 function onAuthTelegram(user) {
   if (!user || !user.id) return;
   pendingTelegram = {
@@ -966,7 +1056,6 @@ function authScreenHtml() {
               '<span class="auth-label">Telegram <em class="auth-optional">по желанию, но рекомендуется</em></span>' +
               '<div id="auth-tg-status"></div>' +
               '<button type="button" class="btn btn-telegram auth-tg-btn" id="auth-tg-btn" onclick="authLinkTelegram()">' + TELEGRAM_ICON_SVG + 'Привязать Telegram</button>' +
-              '<div id="auth-tg-widget" class="auth-tg-widget"></div>' +
               '<div id="auth-tg-manual" class="auth-tg-manual" style="display:none">' +
                 '<span class="auth-hint" id="auth-tg-manual-note"></span>' +
                 '<input id="auth-tg-username" type="text" placeholder="@username" autocapitalize="off" autocorrect="off" spellcheck="false">' +
@@ -1024,6 +1113,7 @@ function showAuthScreen() {
   overlay.innerHTML = authScreenHtml();
   renderAuthSectionOptions();
   pendingTelegram = null;
+  applyTelegramReturn();
   var first = $('auth-login');
   if (first && window.innerWidth > 700) setTimeout(function() { first.focus(); }, 60);
 }
@@ -1547,7 +1637,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261204e';
+const APP_VERSION = '20261204f';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -2023,8 +2113,9 @@ const SITE_CONFIG_KEY = 'r20_site_config_cache';
 const SITE_CONFIG_PATH = 'site-config.json';
 
 var SITE_CONFIG_DEFAULTS = {
-  // Бот для кнопки «Привязать Telegram» при регистрации (username бота).
-  telegramLoginBot: '', customTabs: [], categories: [],
+  // ID бота для кнопки «Привязать Telegram» при регистрации (цифры до
+  // двоеточия в токене; это не секрет).
+  telegramLoginBotId: '', customTabs: [], categories: [],
   // Публичные (не секретные) координаты репозитория — нужны, чтобы
   // прочитать participants.json напрямую через GitHub API, минуя задержку
   // GitHub Pages. См. getPublicRepoRef.
@@ -2108,7 +2199,7 @@ function syncSiteConfigToGithub() {
 
 function updateTelegramConfigField() {
   var input = $('admin-telegram-bot');
-  if (input && document.activeElement !== input) input.value = siteConfig.telegramLoginBot || '';
+  if (input && document.activeElement !== input) input.value = siteConfig.telegramLoginBotId || '';
 }
 
 /* ================================================================
@@ -3732,18 +3823,32 @@ function schedulePurchaseSync() {
   purchaseSyncDebounceTimer = setTimeout(function() { syncPurchaseToGithub(); }, 900);
 }
 
-/* Бот для кнопки «Привязать Telegram» на экране регистрации. Чтобы
-   кнопка Telegram Login заработала, боту в @BotFather нужно указать
-   домен сайта: /setdomain. */
+/* Бот для кнопки «Привязать Telegram» на экране регистрации. Нужен
+   только его ID — цифры до двоеточия в токене. Сам токен (часть после
+   двоеточия) — секрет, и даже если вставить его целиком, сохранится
+   только ID. Боту в @BotFather нужно указать домен сайта: /setdomain. */
 async function saveTelegramLoginBot() {
   if (!can('site.settings')) { denyToast('site.settings'); return; }
   var input = $('admin-telegram-bot');
   if (!input) return;
-  siteConfig.telegramLoginBot = normalizeTelegramUsername(input.value);
-  input.value = siteConfig.telegramLoginBot;
+  var id = String(input.value || '').trim().split(':')[0].replace(/\D/g, '');
+  if (input.value.trim() && !id) { showToast('⚠️ Нужен ID бота — цифры до двоеточия в токене, например 7123456789'); return; }
+  siteConfig.telegramLoginBotId = id;
+  input.value = id;
   showToast('⏳ Сохраняю...');
   var ok = await syncSiteConfigToGithub();
-  if (ok) showToast(siteConfig.telegramLoginBot ? '✅ Бот сохранён' : '✅ Бот убран — при регистрации Telegram вписывают вручную');
+  if (ok) showToast(id ? '✅ Бот сохранён — проверьте /setdomain в @BotFather' : '✅ Бот убран — при регистрации Telegram вписывают вручную');
+}
+
+/* Подставить ID из токена бота, который уже сохранён на этом устройстве
+   (кнопка «🤖 Бот» в закупке). */
+function fillTelegramBotIdFromToken() {
+  var token = (typeof getTelegramBotToken === 'function') ? getTelegramBotToken() : '';
+  var id = String(token || '').split(':')[0].replace(/\D/g, '');
+  if (!id) { showToast('На этом устройстве токен бота не сохранён — впишите ID вручную'); return; }
+  var input = $('admin-telegram-bot');
+  if (input) input.value = id;
+  showToast('✅ ID бота подставлен — нажмите «Сохранить»');
 }
 
 
