@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmx91ra0wcs71s",
+    "at": 1796392575104,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx91p2cr1rhyx",
     "at": 1796392471851,
     "who": "Разработчик",
@@ -3589,14 +3598,5 @@
     "what": "Горячий цех",
     "who": "Натали",
     "whoId": "K918-S0EF"
-  },
-  {
-    "id": "pmu9p6dgs34bj2",
-    "at": 1789901563564,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Помадоро (красный соус)"
   }
 ]
