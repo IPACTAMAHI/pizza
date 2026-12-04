@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmx91sdgu3dxi5",
+    "at": 1796392626222,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx91ra0wcs71s",
     "at": 1796392575104,
     "who": "Разработчик",
@@ -18,6 +27,15 @@
     "what": "Пицца бар"
   },
   {
+    "at": 1796391526003,
+    "id": "pmx914sj71hon4",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Пицца бар",
+    "who": "Влад Грабарчук",
+    "whoId": "W2m9n23FR2RMwgypCQ2LKYG1VrW2"
+  },
+  {
     "id": "pmx91427fhy5d7",
     "at": 1796391491883,
     "who": "Разработчик",
@@ -34,6 +52,15 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
+  },
+  {
+    "at": 1796391449341,
+    "id": "pmx9135dpuzg29",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Пицца бар",
+    "who": "Влад Грабарчук",
+    "whoId": "W2m9n23FR2RMwgypCQ2LKYG1VrW2"
   },
   {
     "id": "pmx90jng7tojjd",
@@ -3571,32 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "purchase",
     "what": "вкладка закупки"
-  },
-  {
-    "id": "pmua3fkqe52x57",
-    "at": 1789925507510,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "at": 1789925165367,
-    "id": "pmua388qf3tz1f",
-    "kind": "purchase",
-    "venue": "🏠 Route 20",
-    "what": "вкладка закупки",
-    "who": "Натали",
-    "whoId": "K918-S0EF"
-  },
-  {
-    "at": 1789925160257,
-    "id": "pmua384shqfsqi",
-    "kind": "section",
-    "venue": "🏠 Route 20",
-    "what": "Горячий цех",
-    "who": "Натали",
-    "whoId": "K918-S0EF"
   }
 ]
