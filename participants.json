@@ -117,7 +117,10 @@
       "tab:main"
     ],
     "role": "viewer",
-    "claimedAt": 1788896260700
+    "claimedAt": 1788896260700,
+    "revoked": true,
+    "revokedAt": 1796389811817,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "CE40-B939",
