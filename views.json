@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmx91427fhy5d7",
+    "at": 1796391491883,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx913hs7y0ie3",
     "at": 1796391465415,
     "who": "Разработчик",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmu9gyx8sv6a2r",
-    "at": 1789887779020,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Микс сыра"
   }
 ]
