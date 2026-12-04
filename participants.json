@@ -23,7 +23,10 @@
     "role": "viewer",
     "roles": [
       "tab:main"
-    ]
+    ],
+    "revoked": true,
+    "revokedAt": 1796389840209,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "3C14-95E3",
