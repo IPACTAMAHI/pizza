@@ -2510,27 +2510,6 @@
   .auth-tg-linked { font-size: 14px; color: var(--success); }
   .footer-link { text-decoration: underline; cursor: pointer; }
 
-  /* ===== ГОЛОСОВОЙ ПОИСК ===== */
-  .search-wrap.has-voice .search-input { padding-right: 72px; }
-  .search-wrap.has-voice .search-clear { right: 40px; }
-  .search-voice {
-    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-    width: 30px; height: 30px; border-radius: 50%;
-    border: none; background: transparent; color: var(--text-muted);
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  }
-  @media (min-width: 900px) { .search-wrap.has-voice .search-voice { right: 30px; } .search-wrap.has-voice .search-clear { right: 64px; } }
-  .section-controls .search-wrap.has-voice .search-voice { right: 6px; }
-  .section-controls .search-wrap.has-voice .search-clear { right: 40px; }
-  .search-voice svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-  .search-voice:hover { color: var(--accent); }
-  .search-voice.is-listening { background: var(--danger); color: #fff; animation: voicePulse 1.2s ease-in-out infinite; }
-  @keyframes voicePulse {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(182,69,58,.45); }
-    50% { box-shadow: 0 0 0 7px rgba(182,69,58,0); }
-  }
-
   /* ===== «📊 ОСТАТКИ» В ЗАКУПКЕ ===== */
   .purchase-field-stock input { border-color: rgba(60,90,58,.45); }
   .no-access-note { text-align: center; max-width: 420px; margin: 40px auto; padding: 0 16px; }

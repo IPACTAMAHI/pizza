@@ -1547,7 +1547,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261204b';
+const APP_VERSION = '20261204c';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -8073,7 +8073,7 @@ function renderPurchaseHomeSearchResults(holder, query, rawQuery) {
     var row = entry.row;
     var res = purchaseResultDisplay(row);
     var reorderUnit = row.reorderUnit || 'кг';
-    var hasValue = (row.residual !== '' && row.residual != null) || (row.reorder !== '' && row.reorder != null);
+    var hasValue = (row.residual !== '' && row.residual != null) || (row.reorder !== '' && row.reorder != null) || purchaseStockValue(row) !== null;
     return '<div class="purchase-row" data-id="' + row.id + '">' +
       '<div class="purchase-row-readonly-name">' + esc(row.name) +
         '<span class="purchase-row-meta">' + esc(c.icon || '📦') + ' ' + esc(c.label) +
@@ -8097,6 +8097,7 @@ function renderPurchaseHomeSearchResults(holder, query, rawQuery) {
             '</select>' +
           '</div>' +
         '</label>' +
+        purchaseStockFieldHtml(c.id, row, true) +
       '</div>' +
       '<button type="button" class="btn btn-primary btn-sm purchase-home-confirm-btn" id="purchase-home-confirm-' + row.id + '" ' +
         'style="display:' + (hasValue ? 'block' : 'none') + '" onclick="confirmPurchaseHomeSearchEntry(\'' + row.id + '\')">✅ ОК — сохранить и найти следующее</button>' +
@@ -8116,7 +8117,8 @@ function togglePurchaseHomeConfirmBtn(rowId) {
   if (!btn) return;
   var residualEl = $('purchase-home-residual-' + rowId);
   var reorderEl = $('purchase-home-reorder-' + rowId);
-  var hasValue = (residualEl && residualEl.value !== '') || (reorderEl && reorderEl.value !== '');
+  var stockEl = $('purchase-home-stock-' + rowId);
+  var hasValue = (residualEl && residualEl.value !== '') || (reorderEl && reorderEl.value !== '') || (stockEl && stockEl.value !== '');
   btn.style.display = hasValue ? 'block' : 'none';
 }
 
@@ -9068,12 +9070,16 @@ function purchaseStockValue(row) {
   return isFinite(n) ? n : null;
 }
 
-function purchaseStockFieldHtml(catId, row) {
+/* inHomeSearch — поле в результатах поиска на главной «Закупки»: там у
+   него свой id и оно показывает кнопку «✅ ОК», как остаток и дозаказ. */
+function purchaseStockFieldHtml(catId, row, inHomeSearch) {
   var val = (row.stock === undefined || row.stock === null) ? '' : row.stock;
   return '<label class="purchase-field purchase-field-stock"><span>📊 Остатки</span>' +
     '<input type="number" inputmode="decimal" step="any" min="0" class="purchase-stock" placeholder="—" value="' + escAttr(val) + '" ' +
+      (inHomeSearch ? 'id="purchase-home-stock-' + row.id + '" ' : '') +
       'title="Сколько сейчас на месте — для передачи. Пусто = не посчитано, 0 = закончилось" ' +
-      'oninput="autosizePurchaseInput(this); updatePurchaseField(\'' + catId + '\',\'' + row.id + '\',\'stock\',this.value)">' +
+      'oninput="autosizePurchaseInput(this); updatePurchaseField(\'' + catId + '\',\'' + row.id + '\',\'stock\',this.value)' +
+      (inHomeSearch ? '; togglePurchaseHomeConfirmBtn(\'' + row.id + '\')' : '') + '">' +
   '</label>';
 }
 
@@ -10670,7 +10676,6 @@ document.addEventListener('DOMContentLoaded', function() {
   initBackSwipe();
   initStickySearchOffset();
   initSearchScrollJumpGuard();
-  initVoiceSearch();
 });
 
 // Прописывает реальную высоту липкой панели вкладок (.nav-tabs) в
@@ -10764,100 +10769,6 @@ function initSearchScrollJumpGuard() {
       });
     });
   });
-}
-
-/* ================================================================
-   ГОЛОСОВОЙ ВВОД В ПОИСКЕ
-   ================================================================
-   В каждой строке поиска — кнопка 🎤: нажал, сказал «моцарелла», и
-   текст сам встаёт в поле, список фильтруется как при наборе руками.
-   Удобно на кухне, когда руки в муке. Работает через встроенное в
-   браузер распознавание речи (Chrome, Edge, Safari, Android). Где его
-   нет (например Firefox), кнопка просто не показывается.
-   ================================================================ */
-var voiceRecognition = null;
-var voiceActiveInput = null;
-
-function speechRecognitionCtor() {
-  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
-}
-
-function stopVoiceSearch() {
-  if (voiceRecognition) { try { voiceRecognition.abort(); } catch (e) {} }
-  voiceRecognition = null;
-  document.querySelectorAll('.search-voice.is-listening').forEach(function(b) { b.classList.remove('is-listening'); });
-  voiceActiveInput = null;
-}
-
-function startVoiceSearch(inputId, btn) {
-  var Ctor = speechRecognitionCtor();
-  var input = $(inputId);
-  if (!Ctor || !input) return;
-  if (voiceRecognition && voiceActiveInput === input) { stopVoiceSearch(); return; } // повторное нажатие — стоп
-  stopVoiceSearch();
-
-  var rec = new Ctor();
-  rec.lang = 'ru-RU';
-  rec.interimResults = true;
-  rec.maxAlternatives = 1;
-  rec.continuous = false;
-  voiceRecognition = rec;
-  voiceActiveInput = input;
-  if (btn) btn.classList.add('is-listening');
-
-  rec.onresult = function(ev) {
-    var text = '';
-    for (var i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript;
-    // Распознавание ставит точку в конце фразы — для поиска она лишняя.
-    input.value = text.replace(/[.!?…]+$/, '').trim();
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  };
-  rec.onerror = function(ev) {
-    var err = ev && ev.error;
-    if (err === 'not-allowed' || err === 'service-not-allowed') showToast('🎤 Нет доступа к микрофону — разрешите его в настройках браузера');
-    else if (err === 'no-speech') showToast('🎤 Ничего не услышал — попробуйте ещё раз');
-    else if (err === 'network') showToast('🎤 Для распознавания речи нужен интернет');
-    else if (err !== 'aborted') showToast('🎤 Не удалось распознать речь');
-  };
-  rec.onend = function() {
-    if (btn) btn.classList.remove('is-listening');
-    if (voiceRecognition === rec) { voiceRecognition = null; voiceActiveInput = null; }
-  };
-  try {
-    rec.start();
-    showToast('🎤 Говорите…');
-  } catch (e) {
-    stopVoiceSearch();
-    showToast('🎤 Микрофон сейчас недоступен');
-  }
-}
-
-function addVoiceButtons(root) {
-  if (!speechRecognitionCtor()) return;
-  (root || document).querySelectorAll('.search-wrap').forEach(function(wrap) {
-    if (wrap.querySelector('.search-voice')) return;
-    var input = wrap.querySelector('input.search-input');
-    if (!input || !input.id) return;
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'search-voice';
-    btn.title = 'Голосовой поиск';
-    btn.setAttribute('aria-label', 'Голосовой поиск');
-    btn.innerHTML = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><line x1="12" y1="18" x2="12" y2="21"></line></svg>';
-    btn.onclick = function() { startVoiceSearch(input.id, btn); };
-    wrap.classList.add('has-voice');
-    wrap.appendChild(btn);
-  });
-}
-
-function initVoiceSearch() {
-  if (!speechRecognitionCtor()) return;
-  addVoiceButtons(document);
-  // Строки поиска разделов создаются на лету — следим за появлением новых.
-  var host = $('sections-content');
-  if (host && window.MutationObserver) {
-    new MutationObserver(function() { addVoiceButtons(host); }).observe(host, { childList: true, subtree: true });
-  }
 }
 
 async function initApp() {
