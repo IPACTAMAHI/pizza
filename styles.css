@@ -2522,3 +2522,10 @@
   }
   .auth-field select:disabled { opacity: .6; }
   .role-badge.new-badge { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+  .send-purchase-stock-note {
+    margin: 4px 0 8px; padding: 8px 12px;
+    background: var(--accent-soft); border-radius: 10px;
+    font-size: 13px; color: var(--text); line-height: 1.45;
+  }
+  .send-purchase-stock-note span { color: var(--text-muted); font-size: 12px; }
+  .send-purchase-stock-note ul { margin: 4px 0 0 18px; }

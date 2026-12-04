@@ -1547,7 +1547,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261204d';
+const APP_VERSION = '20261204e';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -9479,13 +9479,32 @@ function buildPurchaseReportText(cat) {
   if (!orderLines.length && !stockLines.length) return head + '\n\nНет позиций.';
   var body = [];
   if (orderLines.length) body.push(orderLines.join('\n'));
-  if (stockLines.length) body.push('📊 Остатки:\n' + stockLines.join('\n'));
+  // Без заголовка «📊 Остатки»: поставщику уходят только сами строки.
+  // Подпись для понимания показывается в окне рассылки, над текстом
+  // сообщения (см. renderSendPurchaseStockNote).
+  if (stockLines.length) body.push(stockLines.join('\n'));
   return head + '\n\n' + body.join('\n\n');
 }
 
 /* Есть ли что отправить поставщику: ссылка для отправки и либо заказ
    (вписан остаток/дозаказ и есть что купить), либо вписанные «📊 Остатки».
    Остатки рассылаются по тому же принципу, что и закупка. */
+/* Подпись в окне рассылки: какие строки сообщения — это «📊 Остатки».
+   В само сообщение она не попадает, только для понимания. */
+function renderSendPurchaseStockNote(c, textEl) {
+  var note = $('send-purchase-stock-note');
+  var lines = c ? buildPurchaseStockLines(c.id) : [];
+  if (!note && textEl) {
+    textEl.insertAdjacentHTML('beforebegin', '<div class="send-purchase-stock-note" id="send-purchase-stock-note"></div>');
+    note = $('send-purchase-stock-note');
+  }
+  if (!note) return;
+  if (!lines.length) { note.style.display = 'none'; note.innerHTML = ''; return; }
+  note.style.display = '';
+  note.innerHTML = '<strong>📊 Остатки</strong> <span>(эта подпись в сообщение не уходит)</span>' +
+    '<ul>' + lines.map(function(l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
+}
+
 function purchaseCategoryIsSendable(c) {
   if (!c || !(c.link || '').trim()) return false;
   var hasOrder = purchaseCategoryHasTouchedData(c.id) && buildPurchaseReportLines(c.id).length > 0;
@@ -10133,6 +10152,7 @@ function renderSendAllPurchaseStep() {
     if (titleEl) titleEl.textContent = '✅ Все поставщики и цеха обработаны (' + sendAllPurchaseQueue.length + ')';
     if (msgEl) msgEl.style.display = 'none';
     if (textEl) textEl.style.display = 'none';
+    renderSendPurchaseStockNote(null, textEl);
     if (stepActions) stepActions.style.display = 'none';
     if (finishActions) finishActions.style.display = '';
     overlay.classList.add('show');
@@ -10155,6 +10175,7 @@ function renderSendAllPurchaseStep() {
       msgEl.textContent = 'Нажмите «Открыть чат» — заказ уже будет вписан в поле сообщения, останется проверить и отправить. Затем «Отправил(а) → Далее».';
     }
   }
+  renderSendPurchaseStockNote(c, textEl);
   if (textEl) {
     textEl.style.display = '';
     textEl.value = buildPurchaseReportText(c.id);
