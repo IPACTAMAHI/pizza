@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmx8zyn2my21qw",
+    "at": 1796389559374,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "purchase",
+    "what": "вкладка закупки"
+  },
+  {
+    "id": "pmx8zylv4j6bbe",
+    "at": 1796389557808,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx8zothwfe5iy",
     "at": 1796389101140,
     "who": "Разработчик",
@@ -3577,24 +3595,6 @@
     "at": 1789799486986,
     "who": "Разработчик",
     "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmu6u2sd2f1jwz",
-    "at": 1789728395798,
-    "who": "Админ Александр Переверзев",
-    "whoId": "3D3F-B959",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
-  },
-  {
-    "id": "pmu6u2qel1p1be",
-    "at": 1789728393261,
-    "who": "Админ Александр Переверзев",
-    "whoId": "3D3F-B959",
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
