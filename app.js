@@ -1547,7 +1547,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261204c';
+const APP_VERSION = '20261204d';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -8009,7 +8009,7 @@ function renderPurchaseHomeList() {
   // пропадает — без этого она осталась бы висеть просто из-за наличия
   // ссылки у поставщика, даже когда заказывать уже нечего.
   var sendableCount = venuePurchaseCategories().filter(function(c) {
-    return (c.link || '').trim() && purchaseCategoryHasTouchedData(c.id) && buildPurchaseReportLines(c.id).length > 0;
+    return purchaseCategoryIsSendable(c);
   }).length;
   var html = '';
 
@@ -9472,8 +9472,24 @@ function buildPurchaseReportText(cat) {
   // строку с ним: так это читается как обращение, а не как «доброго
   // времени, компания такая-то».
   var head = 'Доброго времени!\n' + purchaseCategoryLabel(cat);
-  if (!data.lines.length) return head + '\n\nНет позиций.';
-  return head + '\n\n' + data.lines.join('\n');
+  // Заказ — только по позициям, которые реально заполняли (как и раньше),
+  // а «📊 Остатки» идут отдельным блоком в том же сообщении.
+  var orderLines = purchaseCategoryHasTouchedData(cat) ? data.lines : [];
+  var stockLines = buildPurchaseStockLines(cat);
+  if (!orderLines.length && !stockLines.length) return head + '\n\nНет позиций.';
+  var body = [];
+  if (orderLines.length) body.push(orderLines.join('\n'));
+  if (stockLines.length) body.push('📊 Остатки:\n' + stockLines.join('\n'));
+  return head + '\n\n' + body.join('\n\n');
+}
+
+/* Есть ли что отправить поставщику: ссылка для отправки и либо заказ
+   (вписан остаток/дозаказ и есть что купить), либо вписанные «📊 Остатки».
+   Остатки рассылаются по тому же принципу, что и закупка. */
+function purchaseCategoryIsSendable(c) {
+  if (!c || !(c.link || '').trim()) return false;
+  var hasOrder = purchaseCategoryHasTouchedData(c.id) && buildPurchaseReportLines(c.id).length > 0;
+  return hasOrder || buildPurchaseStockLines(c.id).length > 0;
 }
 
 function fallbackCopyText(text, successMsg) {
@@ -10064,10 +10080,10 @@ function startSendAllPurchase() {
   // Рассылаем отчёты только текущего заведения: у каждой точки свои
   // поставщики и свои чаты.
   var candidates = venuePurchaseCategories().filter(function(c) {
-    return (c.link || '').trim() && purchaseCategoryHasTouchedData(c.id) && buildPurchaseReportLines(c.id).length > 0;
+    return purchaseCategoryIsSendable(c);
   });
   if (!candidates.length) {
-    showToast('⚠️ Нет ни одного поставщика/цеха со ссылкой для отправки и заполненными позициями');
+    showToast('⚠️ Нет ни одного поставщика/цеха со ссылкой для отправки и заполненными позициями или остатками');
     return;
   }
   sendAllPurchaseQueue = candidates;
@@ -10573,6 +10589,7 @@ function finishSendAllPurchase() {
     purchaseRowsFor(c.id).forEach(function(r) {
       if (r.norm !== undefined && r.norm !== null && String(r.norm).trim() !== '') r.residual = r.norm;
       r.reorder = '';
+      r.stock = ''; // остатки переданы — поле снова пустое до следующего подсчёта
     });
   });
   savePurchaseData();
