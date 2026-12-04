@@ -189,7 +189,10 @@
     "roles": [
       "tab:main"
     ],
-    "role": "viewer"
+    "role": "viewer",
+    "revoked": true,
+    "revokedAt": 1796389823137,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "AD52-D405",
@@ -204,7 +207,10 @@
     "roles": [
       "tab:main"
     ],
-    "role": "viewer"
+    "role": "viewer",
+    "revoked": true,
+    "revokedAt": 1796389824555,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "F0B0-1C6E",
