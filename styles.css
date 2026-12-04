@@ -2424,3 +2424,122 @@
     font-size: 12px;
     font-weight: 600;
   }
+
+  /* ===== ВХОД И РЕГИСТРАЦИЯ =====
+     Экран рисуется прямо на заслонке #access-gate-overlay (см. showAuthScreen
+     в app.js): пока человек не вошёл, остальное содержимое сайта скрыто
+     замком gate-locked и не отрисовывается вовсе. */
+  #access-gate-overlay.auth-overlay {
+    position: fixed; inset: 0; z-index: 99999;
+    background: var(--bg);
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  .auth-screen {
+    min-height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px;
+    padding-top: calc(24px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .auth-card {
+    width: 100%; max-width: 420px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-soft);
+    padding: 24px 22px 18px;
+    color: var(--text);
+    font-family: var(--font-body);
+  }
+  .auth-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .auth-brand-mark {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--accent-grad); color: #fff;
+    font-family: var(--font-display); font-weight: 700; font-size: 16px;
+  }
+  .auth-brand strong { display: block; font-family: var(--font-display); font-size: 20px; line-height: 1.2; }
+  .auth-brand small { display: block; color: var(--text-muted); font-size: 13px; }
+  .auth-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    background: var(--surface-3); border-radius: 12px; padding: 4px; margin-bottom: 18px;
+  }
+  .auth-tab {
+    border: none; background: transparent; color: var(--text-muted);
+    font: inherit; font-weight: 600; font-size: 14px;
+    padding: 9px 10px; border-radius: 9px; cursor: pointer;
+  }
+  .auth-tab.is-active { background: var(--surface-2); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .auth-form { display: flex; flex-direction: column; gap: 12px; }
+  .auth-field { display: flex; flex-direction: column; gap: 5px; }
+  .auth-label { font-size: 13px; font-weight: 600; color: var(--text); }
+  .auth-optional { font-style: normal; font-weight: 500; color: var(--text-muted); font-size: 12px; margin-left: 4px; }
+  .auth-input-wrap { position: relative; display: block; }
+  .auth-field input, .auth-tg-manual input {
+    width: 100%; padding: 12px 14px; font-size: 16px; font-family: inherit;
+    background: var(--surface-1); color: var(--text);
+    border: 1px solid var(--line-strong); border-radius: 10px;
+  }
+  .auth-field input:focus, .auth-tg-manual input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .auth-input-wrap input[type="password"], .auth-input-wrap .auth-eye + input { padding-right: 44px; }
+  .auth-eye {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 34px; height: 34px; border: none; background: transparent;
+    border-radius: 8px; cursor: pointer; font-size: 16px; opacity: .55;
+  }
+  .auth-eye.is-on { opacity: 1; }
+  .auth-hint { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+  .auth-error {
+    display: none; margin: 0;
+    font-size: 13px; line-height: 1.45; color: var(--danger);
+    background: rgba(182,69,58,.08); border: 1px solid rgba(182,69,58,.25);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .auth-submit { width: 100%; justify-content: center; padding: 13px; font-size: 15px; margin-top: 2px; }
+  .auth-switch { margin: 0; text-align: center; font-size: 13px; color: var(--text-muted); }
+  .auth-link {
+    border: none; background: none; padding: 0; font: inherit; cursor: pointer;
+    color: var(--accent); text-decoration: underline; text-underline-offset: 2px;
+  }
+  .auth-muted, .auth-link.auth-muted { color: var(--text-muted); font-size: 12px; }
+  .auth-dev { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; }
+  .auth-tg-btn { align-self: flex-start; }
+  .auth-tg-widget:empty { display: none; }
+  .auth-tg-widget { min-height: 40px; }
+  .auth-tg-manual { display: flex; flex-direction: column; gap: 5px; }
+  .auth-tg-linked { font-size: 14px; color: var(--success); }
+  .footer-link { text-decoration: underline; cursor: pointer; }
+
+  /* ===== ГОЛОСОВОЙ ПОИСК ===== */
+  .search-wrap.has-voice .search-input { padding-right: 72px; }
+  .search-wrap.has-voice .search-clear { right: 40px; }
+  .search-voice {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px; border-radius: 50%;
+    border: none; background: transparent; color: var(--text-muted);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  @media (min-width: 900px) { .search-wrap.has-voice .search-voice { right: 30px; } .search-wrap.has-voice .search-clear { right: 64px; } }
+  .section-controls .search-wrap.has-voice .search-voice { right: 6px; }
+  .section-controls .search-wrap.has-voice .search-clear { right: 40px; }
+  .search-voice svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .search-voice:hover { color: var(--accent); }
+  .search-voice.is-listening { background: var(--danger); color: #fff; animation: voicePulse 1.2s ease-in-out infinite; }
+  @keyframes voicePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(182,69,58,.45); }
+    50% { box-shadow: 0 0 0 7px rgba(182,69,58,0); }
+  }
+
+  /* ===== «📊 ОСТАТКИ» В ЗАКУПКЕ ===== */
+  .purchase-field-stock input { border-color: rgba(60,90,58,.45); }
+  .no-access-note { text-align: center; max-width: 420px; margin: 40px auto; padding: 0 16px; }
+  .no-access-note h2 { font-family: var(--font-display); margin-bottom: 10px; }
+  .no-access-note p { color: var(--text-muted); line-height: 1.55; }
+  .auth-field select {
+    width: 100%; padding: 12px 14px; font-size: 16px; font-family: inherit;
+    background: var(--surface-1); color: var(--text);
+    border: 1px solid var(--line-strong); border-radius: 10px;
+  }
+  .auth-field select:disabled { opacity: .6; }
+  .role-badge.new-badge { background: var(--accent-soft); color: var(--accent); font-weight: 700; }

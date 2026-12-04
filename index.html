@@ -39,8 +39,8 @@ html,body{background:#0b0b0d;margin:0}
    снимок делался с уже разблокированной страницы. Сейчас экспорт
    выгружает не страницу, а recipes.json, так что вопрос снят.)
 
-   Исключения — сама заслонка, диалоговые окна (в них спрашивают имя и
-   ключ доступа) и всплывающие уведомления. Класс снимает unlockGate()
+   Исключения — сама заслонка (на ней же экран входа и регистрации),
+   диалоговые окна и всплывающие уведомления. Класс снимает unlockGate()
    в app.js, и только после того, как все проверки доступа пройдены. */
 html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toast){display:none!important}
 /* Те же правила, что и в styles.css, но продублированы здесь — чтобы
@@ -52,12 +52,13 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,600&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20260910r">
+<link rel="stylesheet" href="styles.css?v=20261204b">
 </head>
 <body>
 
-<!-- ПРОВЕРКА ДОСТУПА — короткий экран, пока проверяем, не заблокирован ли
-     этот телефон и не истёк ли сохранённый ключ разработчика. Стоит
+<!-- ПРОВЕРКА ДОСТУПА — короткий экран, пока проверяем вход в учётную
+     запись и не заблокирована ли она. Если человек ещё не входил, на
+     этом же месте показывается экран входа и регистрации (showAuthScreen). Стоит
      ПЕРВЫМ элементом в <body>, до шапки/вкладок/контента, и держит
      сплошной непрозрачный фон (жёстко заданным цветом — совпадает с
      inline-стилем html/body выше, а не зависит от var(--bg) из
@@ -65,7 +66,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
      кадра). Контент под ним (recipes/categories и т.п.) до самого конца
      проверки даже не начинает отрисовываться — см. initApp() в app.js:
      это происходит СНАЧАЛА (verifyStoredAdminSession → проверка
-     блокировки участника → ввод имени/ключа доступа при необходимости),
+     вход в учётную запись → проверка блокировки участника),
      и только когда все проверки пройдены, этот экран убирается
      (gateOverlay.remove()) и лишь ПОСЛЕ этого запускается отрисовка
      самих разделов с рецептами (loadRecipes/renderSectionNavTabs и т.д.). -->
@@ -245,6 +246,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
     <div class="ingr-calc-hint" id="purchase-hint" style="margin-bottom:14px">
       🧮 Впишите норму на неделю и остаток, который взвесили на месте — калькулятор посчитает, сколько докупить,
       округляя до ближайшего целого числа (например, 12,1 → 12, а 12,6 → 13).
+      Поле «📊 Остатки» — для передачи текущих остатков: пустое значит «не посчитано», 0 — «закончилось».
     </div>
 
     <div class="search-wrap" id="purchase-search-wrap" style="display:none">
@@ -267,6 +269,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
     <div class="tool-bar" style="margin-bottom:8px">
       <button type="button" class="tool-btn tool-btn-primary" onclick="copyPurchaseResult()" title="Скопировать результат"><span class="tool-btn-icon">📋</span><span class="tool-btn-label">Результат</span></button>
       <button type="button" class="tool-btn" onclick="copyPurchaseReorder()" title="Скопировать дозаказ"><span class="tool-btn-icon">🔁</span><span class="tool-btn-label">Дозаказ</span></button>
+      <button type="button" class="tool-btn" onclick="copyPurchaseStock()" title="Скопировать текущие остатки для передачи (поле «📊 Остатки»)"><span class="tool-btn-icon">📊</span><span class="tool-btn-label">Остатки</span></button>
     </div>
 
     <!-- "Общий список" и "Общий отчёт" имеют смысл только для встроенных
@@ -291,6 +294,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
         <div class="tool-bar">
           <button type="button" class="tool-btn tool-btn-primary" onclick="copyAllPurchaseResults()" title="Скопировать всё — цех и его поставщики"><span class="tool-btn-icon">📋</span><span class="tool-btn-label">Всё по цеху</span></button>
           <button type="button" class="tool-btn" onclick="copyAllPurchaseReorder()" title="Скопировать дозаказ по всем"><span class="tool-btn-icon">🔁</span><span class="tool-btn-label">Дозаказ по всем</span></button>
+          <button type="button" class="tool-btn" onclick="copyAllPurchaseStock()" title="Скопировать текущие остатки по цеху и его поставщикам"><span class="tool-btn-icon">📊</span><span class="tool-btn-label">Остатки по всем</span></button>
         </div>
       </div>
     </div>
@@ -410,37 +414,22 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
        а четырнадцать карточек подряд превращали панель в стену. -->
   <div class="admin-group" id="admin-group-telegram">
     <button type="button" class="admin-group-head" onclick="toggleAdminGroup('admin-group-telegram')" aria-expanded="false">
-      <span>✉️ Telegram для заявок</span><span class="admin-group-caret">▾</span>
+      <span>✈️ Telegram</span><span class="admin-group-caret">▾</span>
     </button>
     <div class="admin-group-body">
   <div class="admin-panel-card" data-perm="site.settings">
     <div class="admin-panel-row">
-      <span>📤 Telegram для приёма кодов</span>
+      <span>🤖 Бот для привязки Telegram при регистрации</span>
     </div>
     <p class="admin-panel-hint">
-      Укажите свой юзернейм в Telegram (без @). Тогда новый гость при первом входе увидит кнопку
-      «Отправить в Telegram» — она одним нажатием откроет ваш чат с готовым сообщением (имя + код устройства),
-      останется только скопировать их в поле «Добавить» ниже.
+      Необязательно. Укажите username своего бота (без @) — тогда кнопка «Привязать Telegram» на экране
+      регистрации покажет официальный вход через Telegram: человек подтверждает его в самом Telegram, и в
+      списке участников появляется его настоящий аккаунт. Чтобы кнопка работала, в @BotFather у бота нужно
+      указать домен сайта командой /setdomain. Без бота человек просто вписывает свой @username.
     </p>
     <div class="admin-input-row">
-      <input type="text" id="admin-telegram-username" placeholder="username" style="flex:1">
-      <button class="btn btn-primary btn-sm" onclick="saveAdminTelegramUsername()">💾 Сохранить</button>
-    </div>
-  </div>
-
-  <div class="admin-panel-card" data-perm="site.settings">
-    <div class="admin-panel-row">
-      <span>👥 Telegram-группа для приёма заявок</span>
-    </div>
-    <p class="admin-panel-hint">
-      Необязательно: если вместо личного чата вы принимаете заявки в Telegram-группе — вставьте сюда
-      ссылку-приглашение (например https://t.me/+AbCdEfGhIjK123). Тогда гость сначала вступит в группу
-      по этой ссылке, а затем отправит туда сообщение с именем и кодом устройства, выбрав группу из
-      списка чатов Telegram. Если это поле заполнено, оно используется вместо личного юзернейма выше.
-    </p>
-    <div class="admin-input-row">
-      <input type="text" id="admin-telegram-group" placeholder="https://t.me/+инвайт-ссылка" style="flex:1">
-      <button class="btn btn-primary btn-sm" onclick="saveAdminTelegramGroupLink()">💾 Сохранить</button>
+      <input type="text" id="admin-telegram-bot" placeholder="route20_bot" style="flex:1" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button class="btn btn-primary btn-sm" onclick="saveTelegramLoginBot()">💾 Сохранить</button>
     </div>
   </div>
 
@@ -453,11 +442,9 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
       <span id="online-count-badge" style="color:var(--text-muted);font-size:12px"></span>
     </div>
     <p class="admin-panel-hint">
-      Только те, у кого прямо сейчас есть доступ к книге рецептов (одобренные и не заблокированные
-      участники) — те, кто застрял на экране ожидания или входа, в этот список не попадают. Зелёная
-      точка — человек на сайте прямо сейчас. «🚫 Блок» закрывает доступ к сайту насовсем. «✕ Выйти»
-      выкидывает человека на экран входа прямо сейчас (если он на сайте) — доступ (ключ/одобрение) при
-      этом не отзывается, войти обратно можно тем же ключом сразу.
+      Все, кто входил на сайт под своей учётной записью. Зелёная точка — человек на сайте прямо сейчас.
+      «🚫 Блок» закрывает доступ его учётной записи. «✕ Выйти» выкидывает человека на экран входа прямо
+      сейчас — доступ при этом не отзывается, войти обратно можно своим логином и паролем.
     </p>
     <div id="online-filter-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"></div>
     <div id="online-list" style="margin-top:10px"></div>
@@ -466,20 +453,6 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
   <!-- Журнал действий. Виден всем, у кого открыта админ-панель:
        вопрос «кто поменял норму» возникает у любого из них, а не
        только у владельца сайта. -->
-  <!-- Заявки на доступ. Человек заходит на сайт, вводит имя — и попадает
-       сюда. Администратор выдаёт роли одним нажатием, доступ появляется
-       у человека в течение нескольких секунд. Никому писать не нужно. -->
-  <div class="admin-panel-card admin-only" data-perm="participant.keys" id="access-requests-card">
-    <div class="admin-panel-row">
-      <span>🙋 Заявки на доступ</span>
-      <span class="admin-panel-toggle-count" id="access-requests-count"></span>
-    </div>
-    <p class="admin-panel-hint">
-      Сюда попадают все, кто открыл сайт и представился, но ещё не получил доступ.
-      Нажмите «Одобрить», отметьте роли — человек увидит книгу рецептов сразу, без перезагрузки.
-    </p>
-    <div id="access-requests-list" style="margin-top:12px"></div>
-  </div>
 
   <div class="admin-panel-card admin-only" id="activity-card">
     <!-- История свёрнута по умолчанию: заглядывают в неё редко, а места
@@ -568,48 +541,28 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
       <span>👥 Участники</span>
     </div>
     <p class="admin-panel-hint">
-      Основной способ выдать доступ — блок «🙋 Заявки на доступ» выше: человек открывает сайт, вводит имя,
-      вы нажимаете «Одобрить» и отмечаете роли. Ничего передавать не нужно, доступ появляется у него сразу.
-      Заблокировать можно кнопкой «🚫 Блок» ниже.
+      Люди регистрируются на сайте сами: имя и фамилия, телефон, заведение и цех, Telegram, логин и пароль.
+      Выбранный цех сразу становится ролью — человек видит только свой раздел — и он появляется здесь, в
+      группе своего заведения с пометкой «🆕 новый». Одобрять никого не нужно: поменять или добавить роли можно
+      кнопкой «🎭 Роли», поправить данные — «✏️ Данные», закрыть доступ — «🚫 Блок».
     </p>
-
-    <!-- Ключи оставлены запасным путём. Заявки идут через Firebase, и
-         если он окажется недоступен, ключ остаётся единственным способом
-         впустить человека: он проверяется по данным с GitHub, другим
-         каналом. Плюс ключ можно выдать заранее — до того, как человек
-         впервые откроет сайт. -->
-    <div class="admin-group" id="admin-group-keys" data-perm="participant.keys">
-      <button type="button" class="admin-group-head" onclick="toggleAdminGroup('admin-group-keys')" aria-expanded="false">
-        <span>🔑 Ключ доступа (запасной способ)</span><span class="admin-group-caret">▾</span>
-      </button>
-      <div class="admin-group-body">
-        <p class="admin-panel-hint">
-          Нужен, когда заявку оставить нельзя: нет связи с Firebase или человека надо впустить заранее,
-          до его первого захода. Ключ показывается один раз при создании — в данных сайта хранится
-          только его отпечаток, поэтому прочитать ключ из файла посторонний не может.
-        </p>
-        <div class="tool-bar" style="margin-top:10px">
-          <button class="tool-btn tool-btn-primary" onclick="generateInviteKey()"><span class="tool-btn-icon">🔑</span><span class="tool-btn-label">Создать ключ</span></button>
-          <button type="button" class="tool-btn" onclick="migrateKeysToHashes()" title="Убрать сами ключи из данных сайта, оставив только их отпечатки"><span class="tool-btn-icon">🔒</span><span class="tool-btn-label">Скрыть ключи</span></button>
-          <button type="button" class="tool-btn" onclick="addParticipantManually()" title="Добавить человека по коду его устройства"><span class="tool-btn-icon">➕</span><span class="tool-btn-label">По коду устройства</span></button>
-        </div>
-      </div>
-    </div>
     <div id="participants-filter-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"></div>
     <div id="participants-list" style="margin-top:10px"></div>
     <p class="admin-panel-hint" style="margin-top:10px">
       Сайт переспрашивает доступ в фоне каждые 15 секунд, поэтому и «Блок», и «✕» действуют
       сами, без перезагрузки у человека: если он сейчас на сайте — его выкинет сразу, если нет —
-      доступ будет закрыт при следующем открытии.<br>
-      <strong>🚫 «Блок»</strong> закрывает доступ уже одобренному человеку, но запись остаётся в списке —
-      в любой момент можно нажать «🔓 Открыть» и вернуть доступ обратно, ничего заново спрашивать не нужно.<br>
-      <strong>✕</strong> — это не разбан, а полное удаление записи из списка (например, если добавили по ошибке).
-      После удаления «отменить» уже нельзя — если понадобится снова дать доступ этому человеку,
-      его придётся добавить заново, попросив код ещё раз.<br>
+      доступ будет закрыт при следующем входе.<br>
+      <strong>🚫 «Блок»</strong> закрывает доступ, но запись остаётся в списке —
+      в любой момент можно нажать «🔓 Открыть» и вернуть доступ обратно.<br>
+      <strong>✕</strong> — полное удаление участника: войти под этой учётной записью больше будет нельзя,
+      «отменить» это не получится. Если доступ понадобится снова, человек регистрируется заново с другим логином.<br>
+      <strong>Забыли пароль?</strong> Сайт пароли не хранит и не видит. Человек меняет пароль сам (внизу страницы —
+      «сменить пароль»), а если забыл его — удалите пользователя в Firebase Console → Authentication → Users,
+      и он зарегистрируется заново с тем же логином (роли потом нужно выдать снова).<br>
       <strong>🎭 «Роли»</strong> — открывает список всех ролей сайта галочками: можно отметить сразу
       несколько и сохранить одним действием. Роль <strong>«Закупка»</strong> открывает вкладку «Закупка»,
       роль дополнительной вкладки — доступ именно к ней (без роли вкладка у человека не отображается).
-      Роль <strong>«Администратор»</strong> даёт ограниченные права прямо на его устройстве, без ввода
+      Роль <strong>«Администратор»</strong> даёт ограниченные права в его учётной записи, без ввода
       GitHub-ключа: управление участниками (блокировка/удаление, но не назначение других администраторов)
       и редактирование уже существующих карточек рецептов. Добавлять или удалять рецепты, генерировать
       ключи доступа и менять настройки сайта такой админ не может — это остаётся только у разработчика
@@ -828,11 +781,11 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer onload="if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';"></script>
-<!-- Firebase Realtime Database — используется ТОЛЬКО для блока "Онлайн" в
-     админ-панели (кто сейчас на сайте / был в последний раз). Данные
-     рецептов, участников и настроек сайта по-прежнему хранятся в GitHub —
-     это отдельная, независимая система только для presence-трекинга. -->
+<!-- Firebase: Authentication — учётные записи (вход по логину и паролю);
+     Realtime Database — анкеты при регистрации и блок «Онлайн». Рецепты,
+     роли участников и настройки сайта по-прежнему хранятся в GitHub. -->
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js" defer></script>
 
 <script>
@@ -840,7 +793,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
      секунду покажется светлый экран. */
   try { document.documentElement.setAttribute('data-theme', localStorage.getItem('r20_theme') || 'light'); } catch (e) {}
 </script>
-<script src="app.js?v=20260910r"></script>
+<script src="app.js?v=20261204b"></script>
 
 
 
