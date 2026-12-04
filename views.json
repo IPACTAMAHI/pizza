@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmx90jng7tojjd",
+    "at": 1796390539639,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx8zyn2my21qw",
     "at": 1796389559374,
     "who": "Разработчик",
@@ -243,6 +252,24 @@
     "what": "Котлета бургер"
   },
   {
+    "at": 1795981220091,
+    "id": "pmx28uigr3pmnc",
+    "kind": "purchase",
+    "venue": "🏠 Route 20",
+    "what": "вкладка закупки",
+    "who": "Натали",
+    "whoId": "K918-S0EF"
+  },
+  {
+    "at": 1795981218986,
+    "id": "pmx28uhm2oxfdo",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Горячий цех",
+    "who": "Натали",
+    "whoId": "K918-S0EF"
+  },
+  {
     "id": "pmx25o1vp3qgip",
     "at": 1795975879813,
     "who": "Разработчик",
@@ -268,6 +295,33 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
+  },
+  {
+    "at": 1795960252437,
+    "id": "pmx1wd3pxv5svl",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Пицца бар",
+    "who": "Админ Александр Переверзев",
+    "whoId": "N2R6-4GHG"
+  },
+  {
+    "at": 1795960051527,
+    "id": "pmx1w8sp3drbmt",
+    "kind": "purchase",
+    "venue": "🏠 Route 20",
+    "what": "вкладка закупки",
+    "who": "Админ Александр Переверзев",
+    "whoId": "N2R6-4GHG"
+  },
+  {
+    "at": 1795960046263,
+    "id": "pmx1w8omv9xi0s",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Пицца бар",
+    "who": "Админ Александр Переверзев",
+    "whoId": "N2R6-4GHG"
   },
   {
     "id": "pmx1t1b4nr0aax",
@@ -3539,60 +3593,6 @@
   {
     "id": "pmu9gyr7y2qti6",
     "at": 1789887771214,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmu8fzkt9atbrl",
-    "at": 1789825663773,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Цезарь"
-  },
-  {
-    "id": "pmu8fzggka7w1g",
-    "at": 1789825658132,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmu8133maxf36p",
-    "at": 1789800633874,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Спайси майонез"
-  },
-  {
-    "id": "pmu812zdcp510t",
-    "at": 1789800628368,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmu80euu0ueqe3",
-    "at": 1789799502744,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Домашний майонез 1кг"
-  },
-  {
-    "id": "pmu80eioa37qws",
-    "at": 1789799486986,
     "who": "Разработчик",
     "whoId": "developer",
     "venue": "🏠 Route 20",
