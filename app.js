@@ -142,17 +142,11 @@ function showToast(msg) {
    одинаково в обычной вкладке и в standalone-режиме.
    ================================================================ */
 /* Специальное значение, которым resolve()-ится showModal(), когда гость
-   на экране "Как вас зовут?" нажимает ссылку "Я разработчик — войти".
-   Отличимо от любого введённого имени (обычная строка), поэтому вызывающий
-   код (ensureParticipantName) может однозначно распознать этот случай. */
+   нажимает ссылку "Я разработчик — войти". Отличимо от любого введённого
+   значения (обычная строка). */
 var DEV_LOGIN_SENTINEL = { __devLoginRequested: true };
 
-/* Аналогичный спец.значение для ссылки "Уже заходили с другого
-   браузера? Ввести код" на том же экране знакомства — см.
-   promptEnterAccessCode() и ensureParticipantName(). */
-var CODE_ENTRY_SENTINEL = { __codeEntryRequested: true };
-
-/* Экраны ожидания/блокировки (showPendingScreen, showBlockedScreen) делают
+/* Экраны блокировки (showBlockedScreen, showRemovedScreen) делают
    document.body.innerHTML = '...' и тем самым удаляют модалку (#app-modal-overlay
    и всё внутри неё) из DOM вместе со всем остальным содержимым body — после
    этого $('app-modal-title') и т.п. возвращают null, и showModal() падает
@@ -178,9 +172,6 @@ function ensureModalDom() {
         '<div id="app-modal-dev-login-wrap" style="display:none;text-align:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--glass-border)">' +
           '<span id="app-modal-dev-login" style="color:var(--text-muted);font-size:12px;text-decoration:underline;cursor:pointer">🔑 Я разработчик (владелец) — войти</span>' +
         '</div>' +
-        '<div id="app-modal-code-entry-wrap" style="display:none;text-align:center;margin-top:10px">' +
-          '<span id="app-modal-code-entry" style="color:var(--text-muted);font-size:12px;text-decoration:underline;cursor:pointer">🔗 Уже заходили с другого браузера? Ввести код</span>' +
-        '</div>' +
       '</div>' +
     '</div>'
   );
@@ -189,7 +180,7 @@ function ensureModalDom() {
 /* Контейнер для списка галочек (withChecklist — см. showModal). Создаётся
    на лету, а не задан в index.html: разметку модалки в разное время
    собирают три места (index.html, ensureModalDom и восстановление после
-   showPendingScreen/showBlockedScreen, которые затирают body), и любое из
+   showBlockedScreen/showRemovedScreen, которые затирают body), и любое из
    них может оказаться старой версией без этого блока. Поэтому просто
    дописываем его перед кнопками, если его ещё нет. */
 function ensureModalChecklistDom() {
@@ -322,8 +313,6 @@ function showModal(opts) {
     var cancelBtn = $('app-modal-cancel');
     var devWrap = $('app-modal-dev-login-wrap');
     var devLink = $('app-modal-dev-login');
-    var codeWrap = $('app-modal-code-entry-wrap');
-    var codeLink = $('app-modal-code-entry');
     var checklistEl = $('app-modal-checklist');
     var fieldsEl = $('app-modal-fields');
     var footerEl = $('app-modal-footer');
@@ -331,7 +320,7 @@ function showModal(opts) {
     titleEl.textContent = opts.title || '';
     if (opts.messageHtml) {
       // esc() сохраняет переносы строк (white-space:pre-line на .modal-box p),
-      // а messageHtml (уже готовый безопасный HTML — см. copyChipHtml/buildNameCodeCopyHtml,
+      // а messageHtml (уже готовый безопасный HTML — см. copyChipHtml,
       // значения экранированы через escAttr/esc) добавляется следом.
       msgEl.innerHTML = esc(opts.message || '') + opts.messageHtml;
     } else {
@@ -444,7 +433,6 @@ function showModal(opts) {
     }
 
     if (devWrap) devWrap.style.display = opts.devLogin ? '' : 'none';
-    if (codeWrap) codeWrap.style.display = opts.enterCode ? '' : 'none';
 
     // Обязательное поле: пока не введено осмысленное значение, кнопка
     // подтверждения неактивна. Раньше окно на пустой ввод просто
@@ -497,7 +485,6 @@ function showModal(opts) {
       cancelBtn.onclick = null;
       inputEl.onkeydown = null;
       if (devLink) devLink.onclick = null;
-      if (codeLink) codeLink.onclick = null;
       resolve(result);
     }
 
@@ -534,11 +521,6 @@ function showModal(opts) {
         cleanup(DEV_LOGIN_SENTINEL);
       };
     }
-    if (codeLink) {
-      codeLink.onclick = function() {
-        cleanup(CODE_ENTRY_SENTINEL);
-      };
-    }
   });
 }
 
@@ -558,332 +540,699 @@ function customSelect(message, options, selectedValue, title) {
 }
 
 /* ================================================================
-   УЧАСТНИКИ — КТО ПОЛЬЗУЕТСЯ САЙТОМ ПО ССЫЛКЕ / QR
+   УЧЁТНЫЕ ЗАПИСИ — ВХОД ПО ЛОГИНУ И ПАРОЛЮ
+   ================================================================
+   Раньше доступ выдавался по заявкам: человек представлялся, его
+   устройство (код по отпечатку браузера) попадало к администратору,
+   тот одобрял заявку или выдавал ключ. Всё это убрано.
 
-   Ссылка/QR общие на всех — персональных ссылок нет. Вместо этого
-   доступ теперь "по одобрению" (allowlist), а не "по умолчанию открыт,
-   потом можно закрыть":
-   1) при первом визите браузер генерирует себе "код устройства" и
-      просит представиться (не пароль, просто имя для администратора);
-      если у администратора настроен Telegram — гостя ещё попросят
-      одним нажатием отправить это имя и код администратору;
-   2) дальше гость видит "Ожидайте подтверждения администратора" —
-      сайт для него ещё не открыт;
-   3) администратор вручную добавляет пару "имя + код" в админ-панели —
-      это единственный способ передать запись в общий список (обычный
-      посетитель не имеет прав на запись в GitHub, только администратор) —
-      и это же действие является одобрением: как только запись появилась
-      в списке, экран ожидания сам, без участия гостя, обновляется и
-      открывает доступ (проверка идёт каждые 10 секунд);
-   4) список хранится в participants.json рядом с recipes.json — читают
-      его все (чтобы проверить свой статус), а изменяют только вы, через
-      уже настроенный GitHub-токен.
+   Теперь у каждого сотрудника своя учётная запись:
+     1) на первом экране он регистрируется сам — имя и фамилия,
+        телефон, Telegram (по желанию, но рекомендуется), логин и
+        пароль;
+     2) сразу после регистрации он входит на сайт — ждать одобрения
+        не нужно; дальше входит сам своим логином и паролем с любого
+        устройства и браузера;
+     3) в админ-панели он автоматически появляется в списке
+        участников («🕓 Без ролей»), где ему выдают роли, правят
+        данные, блокируют или удаляют.
 
-   ВАЖНО (честно, без иллюзий): это не защита от копирования контента
-   после того как доступ уже открыт, и не помешает передать ссылку
-   человеку с одобренным устройством. Это способ решать, КОМУ открыть
-   доступ, видеть, кто пользуется сайтом, и в любой момент закрыть
-   доступ конкретному человеку.
+   Как это устроено. Учётные записи и пароли хранит Firebase
+   Authentication (тот же проект Firebase, что и блок «Онлайн»): пароль
+   никогда не попадает ни в код сайта, ни в файлы на GitHub, его
+   проверяет сам Firebase. Логин превращается во внутренний адрес вида
+   «логин@route20-login.app» — Firebase нужен адрес, но почта туда
+   никогда не отправляется. Анкета человека (имя, телефон, Telegram)
+   лежит в базе Firebase по пути users/<uid>, писать туда может только
+   сам владелец записи.
+
+   Роли, блокировка и права по-прежнему лежат в participants.json на
+   GitHub: их меняет только администратор, и подделать их со своего
+   устройства нельзя. Идентификатор участника — uid учётной записи.
    ================================================================ */
-/* Значок Telegram (бумажный самолётик) — используется на кнопках
-   «Написать администратору» на экранах доступа и в карточке "Поделиться"
-   у рецепта. Размер и цвет задаёт .btn-telegram svg в styles.css. */
+
+/* Значок Telegram (бумажный самолётик) — кнопки Telegram на экране
+   регистрации и в карточке «Поделиться» у рецепта. */
 var TELEGRAM_ICON_SVG = '<svg viewBox="0 0 24 24"><path d="M21.9 4.3 18.8 19.8c-.2 1-.9 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.7 13.1l-4.8-1.5c-1-.3-1-1 .2-1.5L20.6 3c.9-.3 1.6.2 1.3 1.3z"></path></svg>';
 
-const DEVICE_ID_KEY = 'r20_device_id';
-const DEVICE_NAME_KEY = 'r20_device_name';
-const DEVICE_PHONE_KEY = 'r20_device_phone';
-/* Заведение, которое кандидат указал в заявке. Без него заявка не
-   находит хозяина: управляющий видит только своих, а «ничьи» заявки
-   не показываются никому. */
-const DEVICE_VENUE_KEY = 'r20_device_venue';
 const PARTICIPANTS_KEY = 'r20_participants_cache';
 const PARTICIPANTS_PATH = 'participants.json';
-const MANUAL_CODE_KEY = 'r20_manual_code';
-const KEY_FAIL_STATE_KEY = 'r20_key_fail_state';
+
+/* Домен внутренних адресов. Менять нельзя: от него зависят логины всех
+   уже зарегистрированных людей. */
+const AUTH_EMAIL_DOMAIN = 'route20-login.app';
 
 var participants = [];
+var authUser = null;        // текущая учётная запись Firebase (или null)
+var myProfile = null;       // анкета из users/<uid>
+var selfRecordCache = null; // запись «я» до того, как админ внёс меня в participants.json
 
-/* Ключ устройства ("код") по умолчанию выводится из отпечатка
-   браузера — один и тот же браузер/профиль всегда даёт один и тот
-   же код, сколько угодно раз ни очищай localStorage и в скольки бы
-   инкогнито-вкладках его ни открывали. Это решает проблему повторных
-   заявок в рамках ОДНОГО браузера.
+function firebaseAuthAvailable() {
+  return typeof firebase !== 'undefined' && !!firebase.auth && !!firebase.database;
+}
 
-   ЧЕСТНО, без иллюзий: одинакового кода в РАЗНЫХ браузерах (Chrome,
-   Firefox, Edge, Safari) на одном и том же устройстве отпечаток НЕ
-   даёт и в принципе не может — это не баг, а особенность веб-
-   платформы: у каждого браузера свой движок рендеринга (canvas,
-   шрифты, userAgent), а приватный режим ряда браузеров (Firefox,
-   Safari, Brave) намеренно рандомизирует эти значения на каждый
-   заход именно для того, чтобы сайты не могли распознавать
-   пользователя — обойти это с сайта невозможно.
+function ensureFirebaseApp() {
+  if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+}
 
-   Поэтому для "одного человека в любом браузере" здесь есть
-   РУЧНОЙ перенос кода: пользователь копирует код в одном браузере
-   (см. buildNameCodeCopyHtml) и вставляет его в другом через
-   promptEnterAccessCode(). Тогда оба браузера привязываются к одной
-   и той же записи участника, и блокировка (бан) этой записи
-   действует во всех браузерах, куда код был перенесён. Ручной код
-   имеет приоритет над автоматическим отпечатком.
+/* uid учётной записи — идентификатор человека везде на сайте: в списке
+   участников, в «Онлайн», в журнале просмотров. */
+function getMyUid() {
+  return authUser ? authUser.uid : '';
+}
 
-   Важно для 100% бана: если устройство уже определено как
-   заблокированное, promptEnterAccessCode() отказывает в смене кода
-   ещё до открытия формы ввода (см. проверку внутри неё) — иначе
-   забаненный человек мог бы вписать произвольный код и попытаться
-   выдать себя за нового гостя. */
+/* Старое имя оставлено для совместимости: часть кода спрашивает «кто
+   это устройство». Теперь ответ — учётная запись, а не браузер. */
 function getDeviceId() {
-  var manual = localStorage.getItem(MANUAL_CODE_KEY);
-  if (manual) return manual;
+  return getMyUid();
+}
 
-  var derived = deriveDeviceIdFromFingerprint();
-  if (derived) {
-    if (localStorage.getItem(DEVICE_ID_KEY) !== derived) {
-      localStorage.setItem(DEVICE_ID_KEY, derived);
+function normalizeLogin(raw) {
+  return String(raw || '').trim().toLowerCase().replace(/^@/, '');
+}
+
+/* Логин — латиница, цифры, точка, дефис и подчёркивание, от 3 до 32
+   символов. Кириллицу не принимаем: Firebase требует адрес латиницей,
+   а «oleg» и «олег» на чужой клавиатуре легко перепутать. */
+function validateLogin(raw) {
+  var login = normalizeLogin(raw);
+  if (login.length < 3) return { ok: false, reason: '⚠️ Логин — минимум 3 символа.' };
+  if (login.length > 32) return { ok: false, reason: '⚠️ Логин — не длиннее 32 символов.' };
+  if (!/^[a-z0-9][a-z0-9._-]*$/.test(login)) {
+    return { ok: false, reason: '⚠️ Логин пишется латиницей: буквы a–z, цифры, точка, дефис или подчёркивание. Например: oleg.petrov' };
+  }
+  if (/[._-]$/.test(login) || /[._-]{2}/.test(login)) {
+    return { ok: false, reason: '⚠️ Точка, дефис и подчёркивание не могут стоять в конце логина или подряд.' };
+  }
+  return { ok: true, value: login };
+}
+
+function validatePassword(raw) {
+  var pass = String(raw || '');
+  if (pass.length < 6) return { ok: false, reason: '⚠️ Пароль — минимум 6 символов.' };
+  if (pass.length > 64) return { ok: false, reason: '⚠️ Пароль — не длиннее 64 символов.' };
+  if (/^(.)\1+$/.test(pass) || /^(123456|1234567|12345678|123456789|qwerty|йцукен|password|пароль)$/i.test(pass)) {
+    return { ok: false, reason: '⚠️ Слишком простой пароль — его легко угадать. Придумайте другой.' };
+  }
+  return { ok: true, value: pass };
+}
+
+function loginToEmail(login) {
+  var l = String(login || '').trim().toLowerCase();
+  if (l.indexOf('@') > 0 && l.indexOf('@') === l.lastIndexOf('@') && /\.[a-z]{2,}$/.test(l)) return l;
+  return normalizeLogin(l) + '@' + AUTH_EMAIL_DOMAIN;
+}
+
+function emailToLogin(email) {
+  var e = String(email || '');
+  var suffix = '@' + AUTH_EMAIL_DOMAIN;
+  return e.slice(-suffix.length) === suffix ? e.slice(0, -suffix.length) : e;
+}
+
+function myLogin() {
+  if (myProfile && myProfile.login) return myProfile.login;
+  return authUser ? emailToLogin(authUser.email) : '';
+}
+
+/* Понятные сообщения вместо кодов ошибок Firebase. */
+function authErrorText(e) {
+  var code = (e && e.code) || '';
+  switch (code) {
+    case 'auth/email-already-in-use': return '⚠️ Такой логин уже занят. Придумайте другой.';
+    case 'auth/invalid-email': return '⚠️ Логин записан неправильно.';
+    case 'auth/invalid-credential':
+    case 'auth/invalid-login-credentials':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found': return '⚠️ Неверный логин или пароль.';
+    case 'auth/user-disabled': return '🔒 Эта учётная запись отключена.';
+    case 'auth/too-many-requests': return '⏳ Слишком много попыток подряд. Подождите несколько минут и попробуйте снова.';
+    case 'auth/network-request-failed': return '📶 Нет связи с сервером. Проверьте интернет.';
+    case 'auth/weak-password': return '⚠️ Пароль слишком простой — минимум 6 символов.';
+    case 'auth/requires-recent-login': return '⚠️ Для этого нужно войти заново.';
+    case 'auth/operation-not-allowed':
+    case 'auth/configuration-not-found':
+      return '⚙️ Вход по логину и паролю ещё не включён в Firebase. Владельцу сайта: Firebase Console → Authentication → Sign-in method → Email/Password → Enable.';
+    default: return '⚠️ Не получилось: ' + ((e && e.message) || code || 'неизвестная ошибка');
+  }
+}
+
+/* Ждёт, пока Firebase восстановит сохранённый вход (он помнит его между
+   заходами). Возвращает учётную запись или null. */
+function waitForAuthState(timeoutMs) {
+  return new Promise(function(resolve) {
+    var done = false;
+    var unsub = function() {};
+    try {
+      unsub = firebase.auth().onAuthStateChanged(function(u) {
+        if (done) return;
+        done = true;
+        try { unsub(); } catch (e) {}
+        authUser = u || null;
+        resolve(authUser);
+      });
+    } catch (e) {
+      done = true;
+      resolve(null);
+      return;
     }
-    return derived;
-  }
-  // Фолбэк на случай, если отпечаток недоступен (например canvas
-  // заблокирован расширением) — тогда остаётся старое поведение:
-  // код на этот браузер, сохранённый в localStorage.
-  var id = localStorage.getItem(DEVICE_ID_KEY);
-  if (!id) {
-    id = Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-    localStorage.setItem(DEVICE_ID_KEY, id);
-  }
-  return id;
-}
-
-/* Нормализует введённый пользователем код к виду XXXX-XXXX (как он
-   и выводится на экране), чтобы не сработать из-за лишних пробелов
-   или маленьких букв при копипасте. Если после чистки код не похож
-   на валидный (нет хотя бы 4+4 буквенно-цифровых символов), вернёт
-   null — тогда promptEnterAccessCode() покажет ошибку и не сохранит
-   его, чтобы не подменить рабочий код мусором. */
-function normalizeEnteredCode(raw) {
-  if (!raw) return null;
-  // код в интерфейсе может содержать и суффикс "·отпечаток" (см.
-  // getCombinedAccessCode) — для привязки нужен только сам код
-  // устройства, часть до "·".
-  var justCode = String(raw).split('·')[0];
-  var cleaned = justCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (cleaned.length < 8) return null;
-  cleaned = cleaned.slice(0, 8);
-  return cleaned.slice(0, 4) + '-' + cleaned.slice(4, 8);
-}
-
-/* Запрашивает у пользователя код, полученный в другом браузере, и
-   привязывает текущий браузер к нему (см. комментарий у getDeviceId).
-   После сохранения перезагружает страницу — дальше вся логика
-   (checkParticipantStatus, getMyParticipantRecord) естественно
-   подхватит статус той записи участника, к которой относится код. */
-async function promptEnterAccessCode() {
-  // Защита от обхода бана: если это устройство уже определено как
-  // заблокированное (по отпечатку или по текущему id — ДО какой-либо
-  // ручной подмены кода), не даём вообще открыть ввод нового кода.
-  // Иначе забаненный человек мог бы вписать произвольный, никому не
-  // принадлежащий код и попытаться выдать себя за нового гостя.
-  await syncParticipantsFromGithub();
-  var current = getMyParticipantRecord();
-  if (current && current.blocked) {
-    await customConfirm('Доступ для этого устройства закрыт администратором. Смена кода недоступна, пока действует блокировка.', '🔒 Доступ закрыт');
-    return;
-  }
-
-  var entered = await showModal({
-    title: '🔗 Код с другого браузера',
-    message: 'Вставьте код устройства, который вы уже видели при заходе в другом браузере (там, где доступ открыт). Формат: XXXX-XXXX.',
-    withInput: true,
-    placeholder: 'XXXX-XXXX',
-    okText: 'Привязать'
+    setTimeout(function() {
+      if (done) return;
+      done = true;
+      try { unsub(); } catch (e) {}
+      authUser = firebase.auth().currentUser || null;
+      resolve(authUser);
+    }, timeoutMs || 8000);
   });
-  if (!entered) return; // отмена
-  var normalized = normalizeEnteredCode(entered);
-  if (!normalized) {
-    await customConfirm('Похоже, это не код устройства. Скопируйте его целиком с экрана другого браузера и попробуйте снова.', 'Не удалось распознать код');
+}
+
+async function initAuth() {
+  if (!firebaseAuthAvailable()) return null;
+  try {
+    ensureFirebaseApp();
+    return await waitForAuthState(8000);
+  } catch (e) {
+    console.warn('initAuth:', e);
+    return null;
+  }
+}
+
+/* Выход в другой вкладке или удаление сессии — тут же уводим на экран
+   входа, а не оставляем страницу работать «от имени никого». */
+function watchAuthChanges() {
+  if (!firebaseAuthAvailable()) return;
+  try {
+    firebase.auth().onAuthStateChanged(function(u) {
+      var was = getMyUid();
+      var now = u ? u.uid : '';
+      if (was && was !== now) { location.reload(); return; }
+      authUser = u || null;
+    });
+  } catch (e) {}
+}
+
+async function loadMyProfile() {
+  myProfile = null;
+  selfRecordCache = null;
+  if (!getMyUid() || !firebaseAuthAvailable()) return null;
+  try {
+    var snap = await firebase.database().ref('users/' + getMyUid()).once('value');
+    myProfile = snap.val() || null;
+  } catch (e) {
+    console.warn('loadMyProfile:', e);
+  }
+  // Анкеты нет (например, её не дало записать правило базы при
+  // регистрации) — дописываем хотя бы логин и имя, чтобы человек
+  // появился в списке участников.
+  if (!myProfile && authUser) {
+    myProfile = { login: emailToLogin(authUser.email), name: authUser.displayName || '', phone: '', telegram: null };
+    try {
+      await firebase.database().ref('users/' + getMyUid()).set(Object.assign({}, myProfile, { createdAt: firebase.database.ServerValue.TIMESTAMP }));
+    } catch (e) {}
+  }
+  return myProfile;
+}
+
+/* ---------- Telegram при регистрации ----------
+   Если в админ-панели указан бот для входа (siteConfig.telegramLoginBot),
+   кнопка «Привязать Telegram» показывает официальную кнопку Telegram
+   Login: человек подтверждает вход в самом Telegram, и сайт получает его
+   id и @username. Без бота (или если виджет не открывается) можно просто
+   вписать @username — его хватит, чтобы написать человеку. */
+var pendingTelegram = null;
+
+function telegramDisplay(tg) {
+  if (!tg) return '';
+  if (tg.username) return '@' + tg.username;
+  var full = [tg.firstName, tg.lastName].filter(Boolean).join(' ');
+  return full || (tg.id ? 'id ' + tg.id : '');
+}
+
+function telegramLinkUrl(tg) {
+  if (!tg) return '';
+  if (tg.username) return 'https://t.me/' + encodeURIComponent(tg.username);
+  if (tg.id) return 'tg://user?id=' + encodeURIComponent(tg.id);
+  return '';
+}
+
+function normalizeTelegramUsername(raw) {
+  var s = String(raw || '').trim();
+  s = s.replace(/^https?:\/\/(t\.me|telegram\.me)\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+  return s;
+}
+
+function validTelegramUsername(u) {
+  return /^[A-Za-z][A-Za-z0-9_]{3,31}$/.test(u);
+}
+
+function renderAuthTelegramState() {
+  var status = $('auth-tg-status');
+  var btn = $('auth-tg-btn');
+  var manual = $('auth-tg-manual');
+  var widget = $('auth-tg-widget');
+  if (!status || !btn) return;
+  if (pendingTelegram) {
+    status.innerHTML = '<span class="auth-tg-linked">✅ Привязан: <strong>' + esc(telegramDisplay(pendingTelegram)) + '</strong></span>' +
+      ' <button type="button" class="auth-link" onclick="unlinkAuthTelegram()">отвязать</button>';
+    btn.style.display = 'none';
+    if (manual) manual.style.display = 'none';
+    if (widget) widget.innerHTML = '';
+  } else {
+    status.innerHTML = '';
+    btn.style.display = '';
+  }
+}
+
+function unlinkAuthTelegram() {
+  pendingTelegram = null;
+  var input = $('auth-tg-username');
+  if (input) input.value = '';
+  renderAuthTelegramState();
+}
+
+function authLinkTelegram() {
+  var manual = $('auth-tg-manual');
+  var widget = $('auth-tg-widget');
+  var bot = normalizeTelegramUsername(siteConfig.telegramLoginBot || '');
+  if (bot && widget) {
+    widget.innerHTML = '';
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://telegram.org/js/telegram-widget.js?22';
+    s.setAttribute('data-telegram-login', bot);
+    s.setAttribute('data-size', 'large');
+    s.setAttribute('data-radius', '10');
+    s.setAttribute('data-userpic', 'false');
+    s.setAttribute('data-request-access', 'write');
+    s.setAttribute('data-onauth', 'onAuthTelegram(user)');
+    widget.appendChild(s);
+    if (manual) {
+      manual.style.display = '';
+      var note = $('auth-tg-manual-note');
+      if (note) note.textContent = 'Кнопка Telegram не появилась или не открывается? Впишите свой @username:';
+    }
+  } else if (manual) {
+    manual.style.display = '';
+    var note2 = $('auth-tg-manual-note');
+    if (note2) note2.textContent = 'Впишите свой @username из Telegram (Настройки → Имя пользователя):';
+    var input = $('auth-tg-username');
+    if (input) setTimeout(function() { input.focus(); }, 30);
+  }
+}
+
+/* Вызывается виджетом Telegram после подтверждения входа. */
+function onAuthTelegram(user) {
+  if (!user || !user.id) return;
+  pendingTelegram = {
+    id: String(user.id),
+    username: user.username || '',
+    firstName: user.first_name || '',
+    lastName: user.last_name || '',
+    photo: user.photo_url || '',
+    authDate: user.auth_date || 0,
+    hash: user.hash || '',
+    via: 'telegram'
+  };
+  renderAuthTelegramState();
+  showToast('✅ Telegram привязан');
+}
+
+function applyManualTelegram() {
+  var input = $('auth-tg-username');
+  var u = normalizeTelegramUsername(input ? input.value : '');
+  if (!u) return true;
+  if (!validTelegramUsername(u)) return false;
+  pendingTelegram = { username: u, via: 'manual' };
+  return true;
+}
+
+/* ---------- Экран входа и регистрации ---------- */
+var authResolve = null;
+
+function authFieldHtml(id, label, type, placeholder, hint, extra) {
+  var isPass = type === 'password';
+  return '<label class="auth-field">' +
+    '<span class="auth-label">' + label + '</span>' +
+    '<span class="auth-input-wrap">' +
+      '<input id="' + id + '" type="' + type + '" placeholder="' + escAttr(placeholder || '') + '"' + (extra || '') + '>' +
+      (isPass ? '<button type="button" class="auth-eye" tabindex="-1" title="Показать пароль" onclick="toggleAuthPassword(\'' + id + '\', this)">👁</button>' : '') +
+    '</span>' +
+    (hint ? '<span class="auth-hint">' + hint + '</span>' : '') +
+  '</label>';
+}
+
+function toggleAuthPassword(id, btn) {
+  var el = $(id);
+  if (!el) return;
+  el.type = el.type === 'password' ? 'text' : 'password';
+  if (btn) btn.classList.toggle('is-on', el.type === 'text');
+}
+
+/* ---------- Заведение и цех при регистрации ----------
+   Цех — это раздел заведения («Горячий цех», «Пицца бар»…). Выбранный
+   раздел сразу даёт роль tab:<id>: человек после регистрации видит
+   свой цех и только его. Остальное открывает администратор. */
+function authVenueOptionsHtml() {
+  var venues = getVenues().filter(function(v) { return sectionsForVenue(v.id).length; });
+  var html = venues.length > 1 ? '<option value="">— выберите заведение —</option>' : '';
+  return html + venues.map(function(v) {
+    return '<option value="' + escAttr(v.id) + '">' + esc((v.icon ? v.icon + ' ' : '') + v.label) + '</option>';
+  }).join('');
+}
+
+function renderAuthSectionOptions() {
+  var venueSel = $('auth-reg-venue');
+  var secSel = $('auth-reg-section');
+  if (!venueSel || !secSel) return;
+  var venueId = venueSel.value;
+  if (!venueId) {
+    secSel.innerHTML = '<option value="">— сначала выберите заведение —</option>';
+    secSel.disabled = true;
     return;
   }
-  localStorage.setItem(MANUAL_CODE_KEY, normalized);
-  localStorage.setItem(DEVICE_ID_KEY, normalized); // для совместимости со старыми проверками
+  var list = sectionsForVenue(venueId);
+  secSel.disabled = false;
+  secSel.innerHTML = (list.length > 1 ? '<option value="">— выберите цех —</option>' : '') +
+    list.map(function(sec) {
+      return '<option value="' + escAttr(sec.id) + '">' + esc((sec.icon ? sec.icon + ' ' : '') + sec.label) + '</option>';
+    }).join('');
+}
+
+/* Раздел, выбранный при регистрации, — только если он всё ещё есть и
+   принадлежит указанному заведению. Иначе ничего не выдаём. */
+function registrationSectionRole(profile) {
+  if (!profile || !profile.section) return null;
+  var sec = sectionById(profile.section);
+  if (!sec) return null;
+  if (profile.venue && sectionVenueId(sec) !== profile.venue) return null;
+  return 'tab:' + sec.id;
+}
+
+function authScreenHtml() {
+  var unavailable = !firebaseAuthAvailable();
+  return '<div class="auth-screen">' +
+    '<div class="auth-card">' +
+      '<div class="auth-brand"><span class="auth-brand-mark">R20</span>' +
+        '<span><strong>Route 20</strong><small>Книга рецептов</small></span></div>' +
+      (unavailable
+        ? '<p class="auth-error" style="display:block">📶 Не удалось загрузить систему входа. Проверьте интернет и обновите страницу.</p>' +
+          '<button type="button" class="btn btn-primary auth-submit" onclick="location.reload()">🔄 Обновить</button>'
+        : '<div class="auth-tabs" role="tablist">' +
+            '<button type="button" class="auth-tab is-active" data-auth-tab="login" onclick="switchAuthTab(\'login\')">Вход</button>' +
+            '<button type="button" class="auth-tab" data-auth-tab="register" onclick="switchAuthTab(\'register\')">Регистрация</button>' +
+          '</div>' +
+
+          '<form id="auth-login-form" class="auth-form" onsubmit="submitAuthLogin(event)" novalidate>' +
+            authFieldHtml('auth-login', 'Логин', 'text', 'oleg.petrov', '', ' autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"') +
+            authFieldHtml('auth-password', 'Пароль', 'password', '••••••', '', ' autocomplete="current-password"') +
+            '<p class="auth-error" id="auth-login-error"></p>' +
+            '<button type="submit" class="btn btn-primary auth-submit" id="auth-login-submit">Войти</button>' +
+            '<p class="auth-switch">Нет учётной записи? <button type="button" class="auth-link" onclick="switchAuthTab(\'register\')">Зарегистрироваться</button></p>' +
+            '<p class="auth-switch auth-muted">Забыли пароль? Попросите администратора — он поможет восстановить доступ.</p>' +
+          '</form>' +
+
+          '<form id="auth-register-form" class="auth-form" onsubmit="submitAuthRegister(event)" novalidate style="display:none">' +
+            authFieldHtml('auth-reg-name', 'Имя и фамилия', 'text', 'Олег Петров', 'Как в жизни — по ним вас узнает управляющий', ' autocomplete="name" autocapitalize="words"') +
+            authFieldHtml('auth-reg-phone', 'Номер телефона', 'tel', '+380 67 123 45 67', 'Для связи по работе', ' autocomplete="tel" inputmode="tel"') +
+            '<label class="auth-field">' +
+              '<span class="auth-label">Заведение</span>' +
+              '<select id="auth-reg-venue" onchange="renderAuthSectionOptions()">' + authVenueOptionsHtml() + '</select>' +
+            '</label>' +
+            '<label class="auth-field">' +
+              '<span class="auth-label">Цех</span>' +
+              '<select id="auth-reg-section"></select>' +
+              '<span class="auth-hint">Вы сразу увидите рецепты своего цеха. Другие разделы открывает администратор</span>' +
+            '</label>' +
+            '<div class="auth-field">' +
+              '<span class="auth-label">Telegram <em class="auth-optional">по желанию, но рекомендуется</em></span>' +
+              '<div id="auth-tg-status"></div>' +
+              '<button type="button" class="btn btn-telegram auth-tg-btn" id="auth-tg-btn" onclick="authLinkTelegram()">' + TELEGRAM_ICON_SVG + 'Привязать Telegram</button>' +
+              '<div id="auth-tg-widget" class="auth-tg-widget"></div>' +
+              '<div id="auth-tg-manual" class="auth-tg-manual" style="display:none">' +
+                '<span class="auth-hint" id="auth-tg-manual-note"></span>' +
+                '<input id="auth-tg-username" type="text" placeholder="@username" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+              '</div>' +
+              '<span class="auth-hint">Через Telegram удобнее всего связаться с вами по сменам и заказам.</span>' +
+            '</div>' +
+            authFieldHtml('auth-reg-login', 'Логин', 'text', 'oleg.petrov', 'Латиницей, от 3 символов. По нему вы будете входить', ' autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"') +
+            authFieldHtml('auth-reg-password', 'Пароль', 'password', 'минимум 6 символов', '', ' autocomplete="new-password"') +
+            '<p class="auth-error" id="auth-reg-error"></p>' +
+            '<button type="submit" class="btn btn-primary auth-submit" id="auth-reg-submit">Зарегистрироваться</button>' +
+            '<p class="auth-switch">Уже есть учётная запись? <button type="button" class="auth-link" onclick="switchAuthTab(\'login\')">Войти</button></p>' +
+          '</form>') +
+
+      '<div class="auth-dev"><button type="button" class="auth-link auth-muted" onclick="authDeveloperLogin()">🔑 Я разработчик (владелец) — войти</button></div>' +
+    '</div>' +
+  '</div>';
+}
+
+function switchAuthTab(tab) {
+  var login = $('auth-login-form');
+  var reg = $('auth-register-form');
+  if (!login || !reg) return;
+  login.style.display = tab === 'login' ? '' : 'none';
+  reg.style.display = tab === 'register' ? '' : 'none';
+  document.querySelectorAll('.auth-tab').forEach(function(b) {
+    b.classList.toggle('is-active', b.getAttribute('data-auth-tab') === tab);
+  });
+  var first = $(tab === 'login' ? 'auth-login' : 'auth-reg-name');
+  if (first) setTimeout(function() { first.focus(); }, 30);
+}
+
+function setAuthError(id, text) {
+  var el = $(id);
+  if (!el) return;
+  el.textContent = text || '';
+  el.style.display = text ? 'block' : 'none';
+}
+
+function setAuthBusy(btnId, busy, label) {
+  var b = $(btnId);
+  if (!b) return;
+  b.disabled = !!busy;
+  b.classList.toggle('is-disabled', !!busy);
+  if (label) b.textContent = label;
+}
+
+function showAuthScreen() {
+  var overlay = $('access-gate-overlay');
+  if (!overlay) {
+    document.body.insertAdjacentHTML('afterbegin', '<div id="access-gate-overlay"></div>');
+    overlay = $('access-gate-overlay');
+  }
+  overlay.removeAttribute('style');
+  overlay.className = 'auth-overlay';
+  overlay.innerHTML = authScreenHtml();
+  renderAuthSectionOptions();
+  pendingTelegram = null;
+  var first = $('auth-login');
+  if (first && window.innerWidth > 700) setTimeout(function() { first.focus(); }, 60);
+}
+
+function finishAuth() {
+  var r = authResolve;
+  authResolve = null;
+  if (r) r();
+}
+
+/* Держит экран входа, пока человек не войдёт или не зарегистрируется. */
+function ensureSignedIn() {
+  if (isDeveloper() || getMyUid()) return Promise.resolve();
+  return new Promise(function(resolve) {
+    authResolve = resolve;
+    showAuthScreen();
+  });
+}
+
+async function submitAuthLogin(ev) {
+  if (ev) ev.preventDefault();
+  setAuthError('auth-login-error', '');
+  var loginRaw = ($('auth-login') || {}).value || '';
+  var pass = ($('auth-password') || {}).value || '';
+  if (!loginRaw.trim()) { setAuthError('auth-login-error', '⚠️ Введите логин.'); return; }
+  if (!pass) { setAuthError('auth-login-error', '⚠️ Введите пароль.'); return; }
+  setAuthBusy('auth-login-submit', true, 'Вхожу…');
+  try {
+    var cred = await firebase.auth().signInWithEmailAndPassword(loginToEmail(loginRaw), pass);
+    authUser = cred.user;
+    finishAuth();
+  } catch (e) {
+    setAuthError('auth-login-error', authErrorText(e));
+  } finally {
+    setAuthBusy('auth-login-submit', false, 'Войти');
+  }
+}
+
+async function submitAuthRegister(ev) {
+  if (ev) ev.preventDefault();
+  setAuthError('auth-reg-error', '');
+
+  var nameCheck = validateParticipantName(($('auth-reg-name') || {}).value);
+  if (!nameCheck.ok) { setAuthError('auth-reg-error', nameCheck.reason); return; }
+  var phoneCheck = validateParticipantPhone(($('auth-reg-phone') || {}).value);
+  if (!phoneCheck.ok) { setAuthError('auth-reg-error', phoneCheck.reason); return; }
+  var venueId = ($('auth-reg-venue') || {}).value || '';
+  var sectionId = ($('auth-reg-section') || {}).value || '';
+  if (!venueId || !venueById(venueId)) { setAuthError('auth-reg-error', '⚠️ Выберите заведение, в котором работаете.'); return; }
+  var pickedSection = sectionById(sectionId);
+  if (!pickedSection || sectionVenueId(pickedSection) !== venueId) { setAuthError('auth-reg-error', '⚠️ Выберите свой цех.'); return; }
+  if (!pendingTelegram && !applyManualTelegram()) {
+    setAuthError('auth-reg-error', '⚠️ Telegram @username — латиница, цифры и подчёркивание, от 5 символов. Или оставьте поле пустым.');
+    return;
+  }
+  var loginCheck = validateLogin(($('auth-reg-login') || {}).value);
+  if (!loginCheck.ok) { setAuthError('auth-reg-error', loginCheck.reason); return; }
+  var passCheck = validatePassword(($('auth-reg-password') || {}).value);
+  if (!passCheck.ok) { setAuthError('auth-reg-error', passCheck.reason); return; }
+
+  if (!pendingTelegram) {
+    var goOn = await showModal({
+      title: '✈️ Telegram не привязан',
+      message: 'Telegram необязателен, но через него с вами проще всего связаться по сменам и заказам. Привязать его позже может администратор.\n\nПродолжить без Telegram?',
+      okText: 'Продолжить без Telegram',
+      cancelText: 'Привязать'
+    });
+    if (!goOn) { authLinkTelegram(); return; }
+  }
+
+  setAuthBusy('auth-reg-submit', true, 'Создаю учётную запись…');
+  try {
+    var cred = await firebase.auth().createUserWithEmailAndPassword(loginToEmail(loginCheck.value), passCheck.value);
+    authUser = cred.user;
+    try { await cred.user.updateProfile({ displayName: nameCheck.value }); } catch (e) {}
+    var profile = {
+      login: loginCheck.value,
+      name: nameCheck.value,
+      phone: phoneCheck.value,
+      telegram: pendingTelegram || null,
+      venue: venueId,
+      section: sectionId,
+      createdAt: firebase.database.ServerValue.TIMESTAMP
+    };
+    try {
+      await firebase.database().ref('users/' + cred.user.uid).set(profile);
+    } catch (e) {
+      console.warn('Анкета не сохранена:', e);
+      showToast('⚠️ Учётная запись создана, но анкету сохранить не удалось — сообщите администратору');
+    }
+    myProfile = profile;
+    try { localStorage.setItem(CURRENT_VENUE_KEY, venueId); } catch (e) {}
+    showToast('✅ Учётная запись создана — ' + pickedSection.label + ' открыт');
+    finishAuth();
+  } catch (e) {
+    setAuthError('auth-reg-error', authErrorText(e));
+  } finally {
+    setAuthBusy('auth-reg-submit', false, 'Зарегистрироваться');
+  }
+}
+
+async function authDeveloperLogin() {
+  var ok = await loginWithGithubKey();
+  if (ok) finishAuth();
+}
+
+/* ---------- Учётная запись уже вошедшего ---------- */
+function showAccountInFooter() {
+  var el = $('device-code-footer');
+  if (!el) return;
+  if (!getMyUid()) {
+    el.innerHTML = isDeveloper() ? 'Вход по GitHub-ключу (разработчик)' : '';
+    return;
+  }
+  var me = getMyParticipantRecord();
+  var name = (me && me.name) || (myProfile && myProfile.name) || '';
+  el.innerHTML = 'Вы вошли как ' + esc(name || myLogin()) + ' (' + esc(myLogin()) + ')' +
+    ' · <span class="footer-link" onclick="changeMyPassword()">сменить пароль</span>' +
+    ' · <span class="footer-link" onclick="signOutAccount()">выйти</span>';
+}
+
+async function changeMyPassword() {
+  if (!authUser) return;
+  var res = await showModal({
+    title: '🔒 Смена пароля',
+    message: 'Введите текущий пароль и новый.',
+    withFields: [
+      { key: 'current', label: 'Текущий пароль', inputType: 'password', required: true },
+      { key: 'next', label: 'Новый пароль', inputType: 'password', required: true, minLength: 6, hint: 'Минимум 6 символов' }
+    ],
+    okText: '💾 Сменить'
+  });
+  if (!res) return;
+  var check = validatePassword(res.next);
+  if (!check.ok) { showToast(check.reason); return; }
+  try {
+    var cred = firebase.auth.EmailAuthProvider.credential(authUser.email, res.current);
+    await authUser.reauthenticateWithCredential(cred);
+    await authUser.updatePassword(check.value);
+    showToast('✅ Пароль изменён');
+  } catch (e) {
+    showToast(authErrorText(e));
+  }
+}
+
+async function signOutAccountNow() {
+  try {
+    if (fbPresenceRef) {
+      try { await fbPresenceRef.onDisconnect().cancel(); } catch (e) {}
+      try { await fbPresenceRef.remove(); } catch (e) {}
+    }
+    if (firebaseAuthAvailable()) await firebase.auth().signOut();
+  } catch (e) {}
+  try { localStorage.removeItem(PARTICIPANTS_KEY); } catch (e) {}
   location.reload();
 }
 
-function deriveDeviceIdFromFingerprint() {
-  var fp = getDeviceFingerprint();
-  if (!fp) return '';
-  var padded = ('00000000' + fp).slice(-8).toUpperCase();
-  return padded.slice(0, 4) + '-' + padded.slice(4, 8);
+async function signOutAccount() {
+  var ok = await customConfirm('Выйти из учётной записи на этом устройстве?\n\nЧтобы вернуться, войдите снова своим логином и паролем.', '🚪 Выход');
+  if (ok) await signOutAccountNow();
+}
+
+/* ---------- Кто я в списке участников ---------- */
+function findMyRecordIn(list) {
+  var uid = getMyUid();
+  if (!uid) return null;
+  return (list || []).filter(function(p) { return p.id === uid && !isRevokedRecord(p); })[0] || null;
+}
+
+/* 'ok' — доступ есть (в том числе когда админ ещё не внёс меня в
+   participants.json: зарегистрированный человек входит сразу);
+   'blocked' — заблокирован; 'removed' — удалён администратором. */
+function accessStateIn(list) {
+  var uid = getMyUid();
+  if (!uid) return 'ok';
+  var active = findMyRecordIn(list);
+  if (active) return active.blocked ? 'blocked' : 'ok';
+  var removed = (list || []).some(function(p) { return p.id === uid && isRevokedRecord(p); });
+  return removed ? 'removed' : 'ok';
+}
+
+function getMyParticipantRecord() {
+  var rec = findMyRecordIn(participants);
+  if (rec) return rec;
+  var uid = getMyUid();
+  if (!uid) return null;
+  if (accessStateIn(participants) === 'removed') return null;
+  // Админ ещё не открыл панель после моей регистрации — пока считаем
+  // себя участником без ролей.
+  if (!selfRecordCache || selfRecordCache.id !== uid) {
+    selfRecordCache = {
+      id: uid,
+      login: myLogin(),
+      name: (myProfile && myProfile.name) || (authUser && authUser.displayName) || '',
+      phone: (myProfile && myProfile.phone) || '',
+      telegram: (myProfile && myProfile.telegram) || null,
+      venue: (myProfile && myProfile.venue) || '',
+      blocked: false, synthetic: true
+    };
+    // Пока администратор не внёс меня в список, действует цех, выбранный
+    // при регистрации.
+    var regRole = registrationSectionRole(myProfile);
+    setParticipantRoles(selfRecordCache, regRole ? [regRole] : []);
+  }
+  return selfRecordCache;
 }
 
 /* ================================================================
-   "ОТПЕЧАТОК" УСТРОЙСТВА — доп. подпись браузера (рендер canvas,
-   экран, часовой пояс, число ядер и т.п.), которая остаётся ТОЙ ЖЕ
-   даже если очистить localStorage или открыть сайт в приватной/
-   инкогнито-вкладке — то есть даже переход в другую вкладку не
-   создаёт "нового человека" для системы блокировки.
-   Честно: это не железная защита — на другом браузере или на
-   устройстве с антифингерпринт-настройками отпечаток будет другим.
-   Но от обычной попытки "зайти по-новой" через инкогнито защищает.
-   ================================================================ */
-function getDeviceFingerprint() {
-  try {
-    var canvas = document.createElement('canvas');
-    var ctx = canvas.getContext('2d');
-    ctx.textBaseline = 'top';
-    ctx.font = '14px Arial';
-    ctx.fillStyle = '#f60';
-    ctx.fillRect(0, 0, 80, 20);
-    ctx.fillStyle = '#069';
-    ctx.fillText('r20-fp', 2, 2);
-    var raw = [
-      navigator.userAgent || '',
-      navigator.language || '',
-      screen.width + 'x' + screen.height + 'x' + screen.colorDepth,
-      new Date().getTimezoneOffset(),
-      navigator.hardwareConcurrency || '',
-      canvas.toDataURL()
-    ].join('||');
-    var hash = 0;
-    for (var i = 0; i < raw.length; i++) { hash = ((hash << 5) - hash + raw.charCodeAt(i)) | 0; }
-    return (hash >>> 0).toString(16);
-  } catch (e) {
-    return '';
-  }
-}
-
-function getCombinedAccessCode() {
-  var fp = getDeviceFingerprint();
-  return getDeviceId() + (fp ? ('·' + fp) : '');
-}
-
-function showDeviceCodeInFooter() {
-  var el = $('device-code-footer');
-  if (el) {
-    el.innerHTML = 'Код устройства: ' + esc(getCombinedAccessCode()) +
-      ' · <span onclick="promptEnterAccessCode()" style="text-decoration:underline;cursor:pointer">привязать другой браузер</span>';
-  }
-}
-
-async function ensureParticipantName() {
-  if (isAdmin()) return; // администратора эта система не касается — у него доступ через GitHub-ключ
-
-  // Разработчик/владелец может войти прямо с этого экрана, минуя
-  // представление именем — по ссылке "Я разработчик" ниже поля ввода.
-  // Как только вход по ключу пройдёт успешно, isAdmin() станет true и
-  // весь экран знакомства с сайтом (включая заявку в Telegram) пропускается.
-  var name = localStorage.getItem(DEVICE_NAME_KEY);
-  var storedVenue = '';
-  try { storedVenue = localStorage.getItem(DEVICE_VENUE_KEY) || ''; } catch (e) {}
-  /* Устройства, представлявшиеся до появления выбора заведения, надо
-     спросить ещё раз: их заявка иначе не дойдёт ни до кого. Тех, кто
-     уже стал участником, не трогаем — им заявка не нужна. */
-  var needsVenue = getVenues().length > 1 && !storedVenue && !getMyParticipantRecord();
-  if (name && !needsVenue) return; // уже представлялись раньше в этом браузере
-
-  var warning = '';    // что сказать, если в прошлый раз ввели не то
-  var typed = name || ''; // уже набранное — чтобы не заставлять печатать заново
-  var typedPhone = (function() { try { return localStorage.getItem(DEVICE_PHONE_KEY) || ''; } catch (e) { return ''; } })(); // телефон тоже сохраняем между попытками
-  var typedVenue = ''; // и выбранное заведение
-
-  while (true) {
-    var entered = await showModal({
-      title: '👋 Добро пожаловать в Route 20',
-      message: (warning ? warning + '\n\n' : '') +
-        'Заполните оба поля настоящими данными — это важно.\n\n' +
-        'Имя и фамилия — по ним управляющий понимает, кто именно просит доступ. ' +
-        'Из списка «Олегов» без фамилии выбрать невозможно, и заявку просто отклонят.\n\n' +
-        'Телефон — единственный способ связаться с вами по рабочим вопросам: ' +
-        'подтвердить заявку, позвонить по смене, уточнить что-то по рецепту. ' +
-        'Управляющий может позвонить перед тем, как открыть доступ.\n\n' +
-        'Эти данные видят только управляющий вашего заведения и администраторы книги. ' +
-        'Вымышленные имя или номер означают отказ в доступе.',
-      /* Имя и телефон спрашиваем вместе: два окна подряд ради двух строк
-         раздражают, а заявка без телефона теряет смысл — по одному имени
-         администратор не поймёт, кто это. */
-      withFields: (function() {
-        var fields = [
-          { key: 'name', label: 'Имя и фамилия', value: typed, placeholder: 'Олег Петров',
-            required: true, minLength: 2, hint: 'Как в жизни — по нему вас узнает управляющий' },
-          { key: 'phone', label: 'Телефон', value: typedPhone, placeholder: '+380 67 123 45 67',
-            inputType: 'tel', required: true, minDigits: 9, hint: 'Для связи по работе. На него могут позвонить' }
-        ];
-        /* Заведение спрашиваем, только когда их несколько. При одной
-           точке выбирать не из чего, и лишний шаг только раздражал бы —
-           она подставляется сама. */
-        var venues = getVenues();
-        if (venues.length > 1) {
-          fields.push({
-            key: 'venue', label: 'Где вы работаете', value: typedVenue,
-            placeholder: 'Выберите заведение', required: true,
-            options: venues.map(function(v) {
-              return { value: v.id, label: (v.icon || '🏠') + ' ' + v.label };
-            }),
-            hint: 'Заявку увидит управляющий этого заведения'
-          });
-        }
-        return fields;
-      })(),
-      hideCancel: true,
-      okText: 'Продолжить',
-      devLogin: true
-    });
-
-    if (entered === DEV_LOGIN_SENTINEL) {
-      var loggedIn = await loginWithGithubKey();
-      if (loggedIn) return; // вошли как разработчик — экран знакомства больше не нужен
-      continue; // ключ не ввели/не подошёл — снова показываем экран знакомства
-    }
-
-    var finalName = String((entered && entered.name) || '').trim().replace(/\s+/g, ' ');
-    var finalPhone = String((entered && entered.phone) || '').trim();
-    typed = finalName;
-    typedPhone = finalPhone;
-
-    // Кнопка «Продолжить» и так неактивна при пустом поле, но проверку
-    // дублируем: сюда можно попасть, например, нажав Enter.
-    var nameCheck = validateParticipantName(finalName);
-    if (!nameCheck.ok) { warning = nameCheck.reason; continue; }
-    finalName = nameCheck.value;
-    typed = finalName;
-
-    /* Телефон проверяем по количеству цифр, а не по строгому шаблону:
-       люди пишут номер как привыкли — со скобками, пробелами, через +38
-       или с восьмёрки. Всё это одинаково годится для звонка. */
-    /* Заведение. При одной точке подставляем её молча — спрашивать
-       нечего. При нескольких без выбора дальше не пускаем: заявка без
-       заведения не дойдёт ни до кого. */
-    var venues = getVenues();
-    var finalVenue = String((entered && entered.venue) || '').trim();
-    if (venues.length <= 1) finalVenue = fallbackVenueId();
-    typedVenue = finalVenue;
-    if (!finalVenue || !venueById(finalVenue)) {
-      warning = '⚠️ Выберите заведение, в котором вы работаете — иначе заявку некому одобрить.';
-      continue;
-    }
-
-    var phoneCheck = validateParticipantPhone(finalPhone);
-    if (!phoneCheck.ok) { warning = phoneCheck.reason; continue; }
-    // Храним в едином виде: иначе один и тот же человек с записями
-    // «067…» и «+38067…» выглядит как двое разных.
-    finalPhone = phoneCheck.value;
-    typedPhone = finalPhone;
-
-    localStorage.setItem(DEVICE_NAME_KEY, finalName);
-    try { localStorage.setItem(DEVICE_PHONE_KEY, finalPhone); } catch (e) {}
-    try { localStorage.setItem(DEVICE_VENUE_KEY, finalVenue); } catch (e) {}
-
-    /* Ключ больше не спрашиваем. Имени достаточно: устройство отправляет
-       заявку, администратор одобряет её в панели, и доступ появляется
-       сам. Ключ остался запасным путём — ссылкой на экране ожидания,
-       для случая, когда заявка не доходит (нет связи с Firebase) или
-       ключ выдали заранее. */
-    sendPresenceUpdate(); // заявка уходит вместе с записью присутствия
-    return;
-  }
-}
-
-/* ================================================================
-   ПРОВЕРКА ИМЕНИ И ТЕЛЕФОНА В ЗАЯВКЕ
+   ПРОВЕРКА ИМЕНИ И ТЕЛЕФОНА ПРИ РЕГИСТРАЦИИ
    ================================================================
    Что здесь можно и чего нельзя. Убедиться, что номер настоящий и
    принадлежит этому человеку, со статического сайта нечем: для этого
@@ -893,7 +1242,7 @@ async function ensureParticipantName() {
 
    Врущего это не остановит: кто хочет, впишет чужое правдоподобное
    имя и рабочий на вид номер. Единственная настоящая проверка —
-   администратор звонит перед тем, как одобрить заявку.
+   администратор, который знает своих сотрудников.
    ================================================================ */
 
 /* Ряды клавиатуры: набранное подряд по ряду — почти наверняка мусор. */
@@ -1030,224 +1379,6 @@ function validateParticipantPhone(raw) {
   return { ok: false, reason: '⚠️ Проверьте номер. Украинский пишется как 067 123 45 67, зарубежный — с плюсом и кодом страны.' };
 }
 
-/* ================================================================
-   КЛЮЧ ДОСТУПА, ВЫДАННЫЙ АДМИНИСТРАТОРОМ
-
-   Раньше единственным способом попасть в участники было: гость сам
-   отправляет своё имя и автоматически посчитанный код устройства в
-   Telegram, а администратор вручную копирует код из сообщения и
-   добавляет его в список. У этого есть слабое место: код завязан на
-   отпечаток браузера, поэтому в другом браузере/устройстве гость
-   получает другой код и выглядит как новый человек.
-
-   Теперь основной способ — наоборот: администратор ЗАРАНЕЕ создаёт
-   ключ (кнопка "🔑 Сгенерировать ключ" в панели), сам передаёт его
-   человеку любым способом (голосом, в Telegram и т.п.), а человек
-   вводит этот ключ здесь при первом заходе. Ключ — это и есть
-   постоянная личность человека в системе, не привязанная ни к
-   браузеру, ни к устройству: с этим же ключом человек может зайти
-   с любого браузера и увидит книгу рецептов сразу, без ожидания
-   одобрения (оно уже "встроено" в сам факт, что администратор выдал
-   ключ). Блокировка ключа администратором мгновенно закрывает доступ
-   везде, где этот ключ используется — потому что личность определяется
-   ключом, а не отпечатком конкретного браузера. */
-
-/* ================================================================
-   ЗАЩИТА ОТ ПОДБОРА КЛЮЧА
-   ================================================================
-   Ключ — 8 символов (XXXX-XXXX), но без ограничения на попытки его
-   реально можно перебирать вручную раз за разом. Считаем только
-   попытки с "ключ не найден" (именно они означают подбор, а не
-   опечатку в уже правильном ключе) — после 5 подряд неудачных попыток
-   ввод блокируется на 5 минут на этом устройстве, и вместо поля ввода
-   показывается прямая ссылка "запросить ключ у администратора".
-   Это не защита от того, кто чистит localStorage/меняет отпечаток —
-   но останавливает обычный перебор в одном браузере и создаёт
-   администратору понятный сигнал (см. также сообщение в заявке). */
-function getKeyFailState() {
-  try {
-    var raw = localStorage.getItem(KEY_FAIL_STATE_KEY);
-    var s = raw ? JSON.parse(raw) : null;
-    return (s && typeof s.count === 'number') ? s : { count: 0, lockUntil: 0 };
-  } catch (e) {
-    return { count: 0, lockUntil: 0 };
-  }
-}
-
-function saveKeyFailState(s) {
-  try { localStorage.setItem(KEY_FAIL_STATE_KEY, JSON.stringify(s)); } catch (e) {}
-}
-
-var KEY_FAIL_LIMIT = 5;
-var KEY_FAIL_LOCK_MS = 5 * 60 * 1000;
-
-function registerFailedKeyAttempt() {
-  var s = getKeyFailState();
-  s.count = (s.count || 0) + 1;
-  if (s.count >= KEY_FAIL_LIMIT) {
-    s.lockUntil = Date.now() + KEY_FAIL_LOCK_MS;
-    s.count = 0; // счётчик до следующей блокировки — заново
-  }
-  saveKeyFailState(s);
-}
-
-function clearKeyFailState() {
-  saveKeyFailState({ count: 0, lockUntil: 0 });
-}
-
-function keyEntryLockedMsRemaining() {
-  var s = getKeyFailState();
-  var left = (s.lockUntil || 0) - Date.now();
-  return left > 0 ? left : 0;
-}
-
-async function requireAccessKey(name) {
-  while (true) {
-    var lockedMs = keyEntryLockedMsRemaining();
-    if (lockedMs > 0) {
-      var lockedMin = Math.ceil(lockedMs / 60000);
-      var requestHtml = '<div style="text-align:center">' +
-        requestLinkHtml('keylocked', name, '📤 Запросить ключ у администратора', 'keylocked-request-btn') +
-        '</div>';
-      refreshRequestLinkHref(); // в фоне: вдруг администратор сменил Telegram, пока шли попытки
-      await showModal({
-        title: '⏳ Слишком много попыток',
-        message: 'Ключ несколько раз подряд не подошёл — ввод временно недоступен (ещё ' + lockedMin + ' мин.) на этом устройстве. Если ключа нет — запросите его у администратора.',
-        footerHtml: requestHtml,
-        withInput: false,
-        hideCancel: true,
-        okText: 'Понятно',
-        devLogin: true
-      }).then(function(res) {
-        if (res === DEV_LOGIN_SENTINEL) return loginWithGithubKey();
-      });
-      if (isAdmin()) return; // вошли как разработчик, пока ждали
-      await new Promise(function(r) { setTimeout(r, 1000); }); // не даём мгновенно крутить цикл заново
-      continue;
-    }
-
-    var contactHtml = '';
-    var url = getTelegramSendUrl(name);
-    if (url) {
-      // Идёт в подвал окна (footerHtml) — ПОД кнопку «Войти»: это
-      // запасной путь, он не должен перебивать главное действие.
-      contactHtml = '<div style="text-align:center">' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px">Нет ключа?</div>' +
-        '<a class="btn btn-telegram btn-sm" href="' + escAttr(url) + '" target="_blank" rel="noopener">' +
-          TELEGRAM_ICON_SVG + (siteConfig.adminTelegramGroup ? 'Написать в группу' : 'Написать администратору') +
-        '</a>' +
-      '</div>';
-    }
-
-    var entered = await showModal({
-      title: '🔑 Ключ доступа',
-      message: 'Введите ключ доступа, который вам передал администратор книги рецептов. Без него открыть рецепты нельзя.',
-      footerHtml: contactHtml,
-      withInput: true,
-      placeholder: 'XXXX-XXXX',
-      hideCancel: true,
-      okText: 'Войти',
-      devLogin: true
-    });
-
-    if (entered === DEV_LOGIN_SENTINEL) {
-      var loggedIn = await loginWithGithubKey();
-      if (loggedIn) return; // вошли как разработчик
-      continue;
-    }
-
-    var normalized = normalizeEnteredCode(entered);
-    if (!normalized) {
-      await customConfirm('Ключ не распознан. Проверьте, что скопировали его целиком (формат XXXX-XXXX), и попробуйте снова.', '⚠️ Неверный формат');
-      continue;
-    }
-
-    // Ключ проверяем ПО АВТОРИТЕТНОМУ ИСТОЧНИКУ — напрямую по GitHub API.
-    // Копия, которую раздаёт GitHub Pages, отстаёт до минуты, и опираться
-    // на неё здесь нельзя сразу по двум причинам:
-    //   • только что созданный ключ в ней ещё не появился — человек видел
-    //     «ключ не найден» и ждал минуту;
-    //   • только что удалённый участник в ней ещё ЕСТЬ — и, введя свой
-    //     старый ключ, он вернул бы себе доступ, который у него забрали.
-    // Если API недоступен (нет сети, исчерпан лимит), откатываемся на
-    // копию с Pages — это лучше, чем не пустить человека вообще.
-    var fresh = await fetchParticipantsFromGithubApi();
-    if (fresh) {
-      participants = fresh;
-      saveParticipantsLocal();
-    } else {
-      await syncParticipantsFromGithub();
-    }
-    /* Ищем запись двумя способами: по отпечатку (новый вид, где самого
-       ключа в файле нет) и по идентификатору (старые записи, ещё не
-       переведённые). Отпечаток считаем один раз на попытку. */
-    var enteredHash = await hashAccessKey(normalized);
-    var p = participants.filter(function(x) {
-      if (enteredHash && x.keyHash) return x.keyHash === enteredHash;
-      return x.id === normalized;
-    })[0];
-
-    // Отозванный ключ отвергаем отдельно от «не найден»: этот отказ
-    // работает даже по устаревшей копии, потому что написан в самих
-    // данных, а не выводится из их отсутствия.
-    if (p && isRevokedRecord(p)) {
-      registerFailedKeyAttempt();
-      await customConfirm('Этот ключ отозван администратором и больше не действует. Если доступ нужен — попросите новый ключ.', '🔒 Ключ отозван');
-      continue;
-    }
-
-    if (!p) {
-      registerFailedKeyAttempt();
-      await customConfirm('Такой ключ не найден. Проверьте, что ввели его без ошибок и целиком (формат XXXX-XXXX). Если не поможет — получите новый ключ у администратора.', '⚠️ Ключ не найден');
-      continue;
-    }
-
-    clearKeyFailState();
-
-    // Ключ найден — привязываем к нему это устройство независимо от
-    // статуса (в том числе если он уже занят другим браузером того же
-    // человека, или уже заблокирован — дальше это как обычно проверит
-    // checkParticipantStatus/showBlockedScreen).
-    localStorage.setItem(MANUAL_CODE_KEY, normalized);
-    // Идентификатором устройства становится идентификатор записи: у
-    // новых ключей он отличается от самого ключа, и по нему человека
-    // находят в списке участников и в разделе «Онлайн».
-    localStorage.setItem(DEVICE_ID_KEY, p.id || normalized);
-    myKeyHash = enteredHash || myKeyHash;
-
-    if (!p.claimed) {
-      // Первое использование этого ключа — окончательно привязываем
-      // его к человеку: имя, отпечаток (информационно, для админ-панели).
-      p.name = name;
-      p.fingerprint = getDeviceFingerprint() || p.fingerprint || '';
-      p.claimed = true;
-      p.claimedAt = Date.now();
-      saveParticipantsLocal();
-      // ВАЖНО: у обычного участника (не администратора) нет GitHub-токена —
-      // он никогда не хранится в его браузере, только у администратора
-      // (см. loginWithGithubKey/openGithubSettings). Поэтому запись сюда
-      // почти всегда молча не удастся, а showToast с "настройте синхронизацию"
-      // только пугала бы гостя, у которого и так всё работает. Пробуем
-      // только если токен реально есть (например разработчик сам проверяет
-      // свой же ключ), а окончательную фиксацию claimed:true в общем
-      // participants.json на GitHub берёт на себя reconcileClaimedKeysFromPresence()
-      // — как только администратор откроет вкладку "Админка", увидит это
-      // устройство в списке "Онлайн" и сам, своим токеном, дозапишет статус.
-      var cfg = getGithubConfig();
-      if (cfg && cfg.token) {
-        await syncParticipantsToGithub();
-      }
-    }
-    // Перезагружаем страницу: getDeviceId()/Firebase-присутствие и все
-    // остальные проверки должны сразу использовать НОВЫЙ id (сам ключ),
-    // а не старый, посчитанный по отпечатку браузера до входа — иначе
-    // администратор увидит "онлайн" по старому id, который ни с одной
-    // записью участников не совпадает, и автосверка ниже не сработает.
-    location.reload();
-    return;
-  }
-}
-
 function loadParticipantsLocal() {
   try {
     var raw = localStorage.getItem(PARTICIPANTS_KEY);
@@ -1318,66 +1449,18 @@ async function fetchParticipantsFromGithubApi() {
   }
 }
 
-/* Обратная сторона той же задержки Pages: человек только что ввёл
-   ключ, запись о нём сохранена локально, страница перезагрузилась —
-   а «сайтовая» копия списка участников всё ещё старая, без него.
-   Раньше она просто затирала локальную, запись пропадала, и человека
-   выкидывало на экран «Ожидайте подтверждения администратора» —
-   ровно на ту же минуту.
-
-   Поэтому свою собственную, только что привязанную запись держим
-   поверх пришедшего списка, пока Pages не догонит. Ограничение по
-   времени принципиально: если администратор потом удалит или
-   заблокирует человека, старая локальная запись уже не будет его
-   «спасать» — по истечении этого окна побеждает то, что пришло с
-   сервера. */
-/* Окно намеренно короткое: столько занимает пересборка GitHub Pages.
-   Раньше здесь было 30 минут, и это ЛОМАЛО удаление участника —
-   администратор стирал запись, а браузер удалённого всё это время
-   подставлял обратно свою локальную копию, и доступ не закрывался
-   даже после десятка перезагрузок. Теперь окно — только на время
-   задержки Pages, а любое сомнение разрешается запросом к
-   авторитетному источнику (см. confirmAccessAgainstGithub). */
-var RECENT_CLAIM_GRACE_MS = 2 * 60 * 1000;
-
-/* Ставится, когда GitHub API — источник без задержки — подтвердил, что
-   записи больше нет или она заблокирована. После этого локальная копия
-   уже никогда не «воскрешает» доступ. */
+/* Ставится, когда GitHub API подтвердил, что учётную запись
+   заблокировали или удалили. */
 var accessRevoked = false;
-
-function keepRecentlyClaimedSelf(incoming) {
-  try {
-    if (accessRevoked) return incoming; // доступ отозван — держать нечего
-    var myId = getDeviceId();
-    if (!myId) return incoming;
-    if (incoming.some(function(x) { return x.id === myId; })) return incoming; // сервер уже знает — берём серверную версию
-    var mine = participants.filter(function(x) { return x.id === myId; })[0];
-    if (!mine || !mine.claimedAt) return incoming;
-    if (Date.now() - mine.claimedAt > RECENT_CLAIM_GRACE_MS) return incoming;
-    return incoming.concat([mine]);
-  } catch (e) {
-    return incoming;
-  }
-}
 
 /* ================================================================
    ФОНОВАЯ ПРОВЕРКА ДОСТУПА (каждые 15 секунд)
    ================================================================
-   Раньше статус участника проверялся ровно один раз — при загрузке
-   страницы. Поэтому «🚫 Блок» и «✕ Удалить» не действовали, пока
-   человек сам не перезагрузит вкладку, а мгновенно срабатывала только
-   кнопка «Выйти»: она идёт через Firebase, то есть по живому каналу.
-
-   Теперь доступ переспрашивается в фоне. Проверка тихая: ничего не
-   перерисовывает и не мешает работать — пока всё в порядке, человек
-   вообще ничего не замечает.
-
-   Важная тонкость: копия participants.json, которую раздаёт GitHub
-   Pages, обновляется с задержкой до минуты. Поэтому «моей записи нет»
-   само по себе НЕ повод закрывать доступ — иначе человека выкидывало
-   бы через 15 секунд после того, как он только что вошёл по ключу.
-   Прежде чем что-то предпринять, спрашиваем GitHub API — он отдаёт
-   файл сразу после коммита и врать про задержку не может.
+   «🚫 Блок» и «✕ Удалить» действуют без перезагрузки у человека: сайт
+   переспрашивает participants.json в фоне. Копия на GitHub Pages
+   отстаёт до минуты, поэтому тревожный ответ перепроверяется по GitHub
+   API, который отдаёт файл сразу после коммита. Заодно подхватываются
+   новые роли: выданная вкладка появляется сама.
    ================================================================ */
 var ACCESS_POLL_MS = 15000;
 var accessPollTimer = null;
@@ -1386,8 +1469,6 @@ var accessCheckInFlight = false;
 function startAccessPoll() {
   if (accessPollTimer || accessRevoked) return;
   accessPollTimer = setInterval(pollAccessStatus, ACCESS_POLL_MS);
-  // Возвращаясь к вкладке, проверяем сразу — пока её не смотрели,
-  // проверки не шли, и статус мог измениться.
   document.addEventListener('visibilitychange', function() {
     if (!document.hidden) pollAccessStatus();
   });
@@ -1398,59 +1479,50 @@ function stopAccessPoll() {
   accessPollTimer = null;
 }
 
-/* Переспрашивает авторитетный источник. Возвращает:
-   'ok'      — доступ есть;
-   'blocked' — запись заблокирована;
-   'gone'    — записи нет;
-   'unknown' — проверить не удалось (нет сети и т.п.) — трогать нельзя. */
+/* 'ok' | 'blocked' | 'removed' | 'unknown' (не удалось проверить). */
 async function confirmAccessAgainstGithub() {
   var fresh = await fetchParticipantsFromGithubApi();
   if (!fresh) return 'unknown';
-  participants = fresh;              // без keepRecentlyClaimedSelf: здесь нужна голая правда
+  participants = fresh;
+  mergeRegisteredUsers();
   saveParticipantsLocal();
+  return accessStateIn(fresh);
+}
 
-  var me = getMyParticipantRecord();
-  /* Если себя не нашли, а в списке есть записи с отпечатками — возможно,
-     ключи только что перевели на отпечатки, а наш ещё не посчитан
-     (расчёт асинхронный). Считаем и ищем ещё раз: иначе человек с
-     рабочим ключом получил бы «доступ закрыт» на ровном месте. */
-  if (!me && !myKeyHash && fresh.some(function(p) { return !!p.keyHash; })) {
-    await computeMyKeyHash();
-    me = getMyParticipantRecord();
-  }
-  if (!me) return 'gone';
-  return me.blocked ? 'blocked' : 'ok';
+function myRecordFingerprint() {
+  var me = findMyRecordIn(participants);
+  return me ? JSON.stringify([getParticipantRoles(me), me.perms || null, !!me.blocked]) : '';
 }
 
 async function pollAccessStatus() {
   if (accessCheckInFlight || accessRevoked) return;
-  if (isDeveloper()) return;         // владелец входит по GitHub-ключу, списком участников его не отзывают
-  if (document.hidden) return;       // вкладка не на виду — не тратим сеть впустую
+  if (!getMyUid()) return;            // разработчик без учётной записи — проверять нечего
+  if (document.hidden) return;
   accessCheckInFlight = true;
+  var before = myRecordFingerprint();
   try {
-    // Смотрим копию с Pages именно в сыром виде: подставленная своя
-    // запись (см. keepRecentlyClaimedSelf) здесь всё бы испортила —
-    // проверка видела бы её и решала, что доступ на месте.
     var serverList = await fetchParticipantsFromPages();
-    if (serverList) {
-      var meOnServer = findMyRecordIn(serverList);
-      if (meOnServer && !meOnServer.blocked) {
-        participants = keepRecentlyClaimedSelf(serverList); // всё в порядке — просто обновляем кэш
-        saveParticipantsLocal();
-        return;                                             // самый частый случай, к API не ходим
-      }
+    var verdict;
+    if (serverList && accessStateIn(serverList) === 'ok') {
+      participants = serverList;
+      mergeRegisteredUsers();
+      saveParticipantsLocal();
+      verdict = 'ok';
+    } else {
+      verdict = await confirmAccessAgainstGithub();
     }
-
-    // Записи нет или она заблокирована — но копия с Pages отстаёт до
-    // минуты, поэтому это ещё не приговор. Спрашиваем авторитетный
-    // источник, и только он решает.
-    var verdict = await confirmAccessAgainstGithub();
-    if (verdict === 'ok' || verdict === 'unknown') return;
-
+    if (verdict === 'ok' || verdict === 'unknown') {
+      if (myRecordFingerprint() !== before) {
+        selfRecordCache = null;
+        applyAdminUI();
+        if (!currentTab || $('no-access-note')) goToDefaultSection();
+      }
+      return;
+    }
     accessRevoked = true;
     stopAccessPoll();
     if (verdict === 'blocked') showBlockedScreen();
-    else forceReLogin();
+    else showRemovedScreen();
   } catch (e) {
     console.warn('pollAccessStatus:', e);
   } finally {
@@ -1458,8 +1530,6 @@ async function pollAccessStatus() {
   }
 }
 
-/* Запись удалили — уводим человека на экран входа ровно так же, как это
-   делает кнопка «Выйти» (см. слушатель kicks/ в initFirebasePresence). */
 /* ================================================================
    САМОПРОВЕРКА ВЕРСИИ
    ================================================================
@@ -1477,7 +1547,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20260910r';
+const APP_VERSION = '20261204b';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -1511,26 +1581,16 @@ async function ensureFreshBuild() {
 }
 
 function forceReLogin() {
-  /* Чистим всё, что делает человека «узнанным». Раньше оставались
-     телефон, кэш участников и кэш настроек — и после перезагрузки
-     устройство частично помнило прежнюю жизнь: подставляло старые
-     данные и показывало интерфейс, на который прав уже нет. */
   try {
-    [DEVICE_NAME_KEY, DEVICE_PHONE_KEY, MANUAL_CODE_KEY, DEVICE_ID_KEY,
-     ADMIN_KEY, PARTICIPANTS_KEY, SITE_CONFIG_KEY, KEY_FAIL_STATE_KEY,
-     GH_CONFIG_KEY, GH_STATUS_KEY, VIEW_ALERTS_KEY, CURRENT_VENUE_KEY,
-     PARTICIPANT_GROUPS_KEY, STORAGE_KEY].forEach(function(k) {
+    [ADMIN_KEY, PARTICIPANTS_KEY, SITE_CONFIG_KEY, GH_CONFIG_KEY, GH_STATUS_KEY,
+     VIEW_ALERTS_KEY, CURRENT_VENUE_KEY, PARTICIPANT_GROUPS_KEY, STORAGE_KEY].forEach(function(k) {
       try { localStorage.removeItem(k); } catch (e) {}
     });
   } catch (e) {}
-  reloadPage();
+  signOutAccountNow();
 }
 
-/* Читает копию списка с GitHub Pages КАК ЕСТЬ, без подстановки своей
-   локальной записи. Нужно там, где важна именно серверная правда, —
-   прежде всего фоновой проверке доступа: если бы она смотрела на
-   список после keepRecentlyClaimedSelf, то видела бы собственную
-   подставленную запись и считала бы, что доступ на месте. */
+/* Читает копию списка с GitHub Pages как есть. */
 async function fetchParticipantsFromPages() {
   try {
     var res = await fetch('./' + PARTICIPANTS_PATH + '?_=' + Date.now(), { cache: 'no-store' });
@@ -1548,7 +1608,9 @@ async function syncParticipantsFromGithub() {
     if (!res.ok) return; // файла ещё нет (никого не добавляли) или открыто локально — тихий фолбэк
     var data = await res.json();
     if (Array.isArray(data)) {
-      participants = keepRecentlyClaimedSelf(data);
+      participants = data;
+      selfRecordCache = null;
+      mergeRegisteredUsers(); // зарегистрированные, которых ещё нет в файле, не должны пропадать из списка
       saveParticipantsLocal();
       if (currentTab === 'admin') renderParticipantsList();
     }
@@ -1632,33 +1694,15 @@ function syncParticipantsToGithub() {
 }
 
 /* ================================================================
-   "ОНЛАЙН" — все посетители сайта (не только участники)
+   «ОНЛАЙН» И СПИСОК ЗАРЕГИСТРИРОВАННЫХ
    ================================================================
-   Отдельная система от GitHub-хранилища выше: там пишет только
-   администратор (у него один есть токен), а здесь должен уметь
-   писать КАЖДЫЙ посетитель — "я тут" с меткой времени. Для этого
-   используется Firebase Realtime Database (бесплатно): её правила
-   доступа разрешают каждому браузеру писать ТОЛЬКО свою запись по
-   своему коду устройства (presence/<код>) и не позволяют читать,
-   менять или удалять чужие записи — то есть обычный посетитель не
-   может увидеть или тронуть список других людей, это доступно
-   только в самой админ-панели.
-
-   Каждый браузер шлёт "я тут" сразу при заходе (ещё до того, как
-   пройдена проверка ключа/одобрения — чтобы администратор видел
-   вообще всех, кто заглянул на сайт, даже неодобренных), затем
-   обновляет метку времени каждые ~25 секунд, пока вкладка открыта.
-   Firebase сама отмечает "не в сети", как только соединение
-   реально обрывается (закрыли вкладку, погас интернет) — это
-   называется onDisconnect и работает на стороне сервера Firebase,
-   а не браузера, поэтому срабатывает даже при обрыве связи.
-
-   Блокировка человека из этого списка — это не что-то отдельное:
-   она просто создаёт/обновляет ту же самую запись в participants.json
-   (с blocked:true), которую использует вся остальная система доступа
-   на сайте. Поэтому забаненный отсюда человек получит ровно тот же
-   "Доступ закрыт", что и обычный заблокированный участник — независимо
-   от того, состоял ли он раньше в списке участников.
+   Firebase Realtime Database (тот же проект, что и учётные записи):
+     presence/<uid> — «я на сайте», пишет только сам владелец записи;
+     kicks/<uid>    — команда «выйти» от администратора;
+     users/<uid>    — анкета из регистрации (имя, телефон, Telegram).
+   Пока открыта админ-панель, она слушает presence и users: так
+   администратор видит, кто сейчас на сайте, а каждый новый
+   зарегистрированный сам появляется в списке участников.
    ================================================================ */
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCCSKyQ0s15zRI0RtgnE3ORNG60-ioZVtc",
@@ -1671,58 +1715,33 @@ const FIREBASE_CONFIG = {
 };
 
 var fbPresenceRef = null;
-var onlineUsers = {};          // код устройства -> { lastSeen, online, name, ua }
+var onlineUsers = {};          // uid учётной записи -> { lastSeen, online, name, login, ua }
 var onlineUsersFilter = 'all'; // 'all' | 'live' | 'members'
 var onlineListenerAttached = false;
 var presenceHeartbeatTimer = null;
 
 function initFirebasePresence() {
-  if (typeof firebase === 'undefined') return; // сеть/CDN недоступны — блок "Онлайн" просто останется пустым, на остальной сайт это не влияет
+  if (!firebaseAuthAvailable() || !getMyUid()) return;
   try {
-    if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    ensureFirebaseApp();
     var db = firebase.database();
-    var myId = getDeviceId();
+    var myId = getMyUid();
     fbPresenceRef = db.ref('presence/' + myId);
 
-    // Канонический рецепт presence для Realtime Database: как только
-    // реально устанавливается соединение, регистрируем на СЕРВЕРЕ
-    // действие "при обрыве связи — пометить не в сети", и только
-    // после этого пишем "я в сети". Так это работает даже если
-    // человек просто закрыл вкладку или отключился от интернета,
-    // без единого действия с его стороны.
+    // При обрыве связи сервер Firebase сам пометит «не в сети».
     db.ref('.info/connected').on('value', function(snap) {
       if (snap.val() !== true) return;
       fbPresenceRef.onDisconnect().update({ online: false, lastSeen: firebase.database.ServerValue.TIMESTAMP })
         .then(function() { sendPresenceUpdate(); });
     });
 
-    // "Выйти" — кнопка "✕" в списке "Онлайн" пишет сюда метку времени,
-    // это устройство слушает СВОЙ же путь и, увидев команду, сбрасывает
-    // локальное представление (имя + вручную привязанный код) и
-    // перезагружает страницу — человек снова увидит экран "Как вас
-    // зовут?" и запрос ключа доступа. Сама запись участника/ключ при
-    // этом не трогается: введя тот же ключ ещё раз, доступ вернётся
-    // сразу, без повторного одобрения — это не блокировка, а просто
-    // принудительный повторный вход.
+    // «✕ Выйти» из админ-панели: выходим из учётной записи на этом
+    // устройстве. Доступ не отзывается — человек входит снова паролем.
     db.ref('kicks/' + myId).on('value', function(snap) {
       if (!snap.val()) return;
       db.ref('kicks/' + myId).remove().catch(function() {});
-      // На отключение уже был запланирован "серверный" апдейт (см. выше) —
-      // отменяем его и стираем свою запись сами, чтобы в списке "Онлайн"
-      // не мелькнула запись "не в сети" в момент перед самой перезагрузкой.
-      if (fbPresenceRef) {
-        fbPresenceRef.onDisconnect().cancel().catch(function() {});
-        fbPresenceRef.remove().catch(function() {});
-      }
-      localStorage.removeItem(DEVICE_NAME_KEY);
-      localStorage.removeItem(MANUAL_CODE_KEY);
-      // Сбрасываем и режим администратора: без этого "kick" ничего не давал
-      // бы устройству, у которого флаг режима администратора был выставлен
-      // вручную (в обход настоящего GitHub-ключа) — после перезагрузки оно
-      // снова прошло бы мимо экрана входа. Реального администратора это не
-      // обижает: рабочий ключ никуда не делся, войти обратно — секундное дело.
       localStorage.removeItem(ADMIN_KEY);
-      location.reload();
+      signOutAccountNow();
     });
 
     clearInterval(presenceHeartbeatTimer);
@@ -1737,91 +1756,102 @@ function initFirebasePresence() {
 
 function sendPresenceUpdate() {
   if (!fbPresenceRef) return;
-  var name = localStorage.getItem(DEVICE_NAME_KEY) || '';
+  var me = getMyParticipantRecord();
   fbPresenceRef.update({
     online: true,
     lastSeen: firebase.database.ServerValue.TIMESTAMP,
-    name: name,
-    phone: (function() { try { return localStorage.getItem(DEVICE_PHONE_KEY) || ''; } catch (e) { return ''; } })(),
-    ua: (navigator.userAgent || '').slice(0, 140),
-    /* Признак «прошу доступ». Ставится, пока человек не одобрен: по
-       нему администратор видит в панели список заявок и выдаёт роли
-       одним нажатием. Отдельная ветка в базе не нужна — запись
-       присутствия уже есть у каждого посетителя, и писать в неё
-       разрешено без всякого входа. */
-    wantsAccess: !getMyParticipantRecord() && !isDeveloper(),
-    venue: (function() { try { return localStorage.getItem(DEVICE_VENUE_KEY) || ''; } catch (e) { return ''; } })(),
-    askedAt: firebase.database.ServerValue.TIMESTAMP
+    name: (me && me.name) || (myProfile && myProfile.name) || '',
+    login: myLogin(),
+    ua: (navigator.userAgent || '').slice(0, 140)
   }).catch(function(e) { console.warn('sendPresenceUpdate error:', e); });
 }
 
-/* Подписка на общий список "Онлайн" — включается, только пока открыта
-   вкладка "Админ-панель" (чтобы не тратить впустую канал у всех
-   остальных вкладок сайта), и отписывается при выходе с неё. */
+var registeredUsers = null;    // uid -> анкета из users/
+var usersListenerAttached = false;
+
+/* Подписка включается, только пока открыта админ-панель. Читать эти
+   ветки можно лишь вошедшему в учётную запись (см. правила базы). */
 function subscribeOnlineUsers() {
-  if (typeof firebase === 'undefined' || onlineListenerAttached) return;
+  if (!firebaseAuthAvailable() || !getMyUid()) return;
   try {
-    firebase.database().ref('presence').on('value', function(snap) {
-      onlineUsers = snap.val() || {};
-      renderOnlineUsersList();
-      renderAccessRequests(); // заявки берутся из тех же данных присутствия
-      if (currentTab === 'admin' && participantsFilter !== 'keys') renderParticipantsList(); // подтягиваем статус онлайн/офлайн в основном списке участников
-      reconcileClaimedKeysFromPresence();
-    });
-    onlineListenerAttached = true;
+    if (!onlineListenerAttached) {
+      firebase.database().ref('presence').on('value', function(snap) {
+        onlineUsers = snap.val() || {};
+        renderOnlineUsersList();
+        if (currentTab === 'admin') renderParticipantsList();
+      }, function(err) { console.warn('presence:', err); });
+      onlineListenerAttached = true;
+    }
+    if (!usersListenerAttached) {
+      firebase.database().ref('users').on('value', function(snap) {
+        registeredUsers = snap.val() || {};
+        mergeRegisteredUsers();
+      }, function(err) { console.warn('users:', err); });
+      usersListenerAttached = true;
+    }
   } catch (e) {
     console.warn('subscribeOnlineUsers error:', e);
   }
 }
 
-/* ================================================================
-   АВТОСВЕРКА "НЕИСПОЛЬЗОВАННЫХ" КЛЮЧЕЙ, КОТОРЫЕ НА САМОМ ДЕЛЕ УЖЕ
-   ИСПОЛЬЗОВАНЫ
-   ================================================================
-   Проблема: когда обычный гость (не администратор) вводит ключ
-   доступа в requireAccessKey(), его браузер помечает участника как
-   claimed:true ТОЛЬКО локально — записать это в общий participants.json
-   на GitHub он не может, потому что GitHub-токен есть лишь в браузере
-   администратора (см. loginWithGithubKey). Из-за этого в админ-панели
-   ключ мог вечно висеть как "неиспользованный", даже если человек уже
-   давно им пользуется.
+/* Каждый зарегистрированный попадает в список участников сам — без
+   заявок и одобрения. Новая запись без ролей: администратор выдаёт их
+   кнопкой «🎭 Роли». Данные из анкеты переносятся, только пока в записи
+   пусто: поправленное администратором не затирается. */
+var mergePublishedSignatures = {}; // что уже отправляли на GitHub в этом сеансе
 
-   Решение использует то, что УЖЕ работает без токена — Firebase
-   presence (см. initFirebasePresence): после входа по ключу id
-   устройства в presence совпадает с самим ключом (id участника). Раз
-   в presence "живёт" запись с этим id — значит ключ точно кем-то введён
-   и используется, независимо от того, что написано в participants.json.
-
-   Поэтому здесь, пока открыта вкладка "Админка" (только тогда и активен
-   этот слушатель — см. subscribeOnlineUsers/unsubscribeOnlineUsers), при
-   каждом обновлении списка "Онлайн" сверяем: если участник с таким id
-   в наших данных всё ещё claimed:false — значит запись просто не успела
-   дойти до GitHub, и мы, уже СВОИМ (администраторским) токеном,
-   дозаписываем claimed:true. Гостю для этого ничего заново вводить не
-   нужно — достаточно, что администратор хоть раз откроет админ-панель. */
-function reconcileClaimedKeysFromPresence() {
-  if (!isAdmin()) return;
+function mergeRegisteredUsers() {
+  if (!registeredUsers || !isAdmin()) return;
   var changed = false;
-  Object.keys(onlineUsers).forEach(function(id) {
-    var entry = onlineUsers[id];
-    var p = participants.filter(function(x) { return x.id === id; })[0];
-    if (p && !isRevokedRecord(p) && p.claimed === false) {
-      p.claimed = true;
-      p.claimedAt = p.claimedAt || (entry && entry.lastSeen) || Date.now();
-      if (!p.name && entry && entry.name) p.name = entry.name;
+  var changes = [];
+  Object.keys(registeredUsers).forEach(function(uidKey) {
+    var u = registeredUsers[uidKey] || {};
+    var all = participants.filter(function(x) { return x.id === uidKey; });
+    if (!all.length) {
+      var rec = {
+        id: uidKey, login: u.login || '', name: u.name || '', phone: u.phone || '',
+        telegram: u.telegram || null,
+        addedAt: (typeof u.createdAt === 'number') ? u.createdAt : Date.now(),
+        blocked: false,
+        selfRegistered: true
+      };
+      if (u.venue && venueById(u.venue)) rec.venue = u.venue;
+      // Цех, выбранный при регистрации, становится ролью сразу.
+      var regRole = registrationSectionRole(u);
+      setParticipantRoles(rec, regRole ? [regRole] : []);
+      participants.push(rec);
       changed = true;
+      changes.push('+' + uidKey);
+      return;
     }
+    all.forEach(function(p) {
+      if (isRevokedRecord(p)) return;
+      if (u.login && p.login !== u.login) { p.login = u.login; changed = true; changes.push(uidKey + ':login'); }
+      if (!p.name && u.name) { p.name = u.name; changed = true; changes.push(uidKey + ':name'); }
+      if (!p.phone && u.phone) { p.phone = u.phone; changed = true; changes.push(uidKey + ':phone'); }
+      if (!p.telegram && u.telegram) { p.telegram = u.telegram; changed = true; changes.push(uidKey + ':tg'); }
+    });
   });
   if (!changed) return;
   saveParticipantsLocal();
   if (currentTab === 'admin') renderParticipantsList();
-  syncParticipantsToGithub(); // тихо, без лишних тостов об успехе — это фоновое исправление, а не действие администратора
+  // Копия на GitHub Pages отстаёт до минуты, и всё это время новичок
+  // будет «добавляться» заново при каждом перечитывании списка. Один и
+  // тот же набор изменений публикуем один раз.
+  var signature = changes.sort().join('|');
+  var cfg = getGithubConfig();
+  if (cfg && cfg.token && !mergePublishedSignatures[signature]) {
+    mergePublishedSignatures[signature] = true;
+    syncParticipantsToGithub(); // без токена список виден, но публикует его тот, у кого ключ
+  }
 }
 
 function unsubscribeOnlineUsers() {
-  if (typeof firebase === 'undefined' || !onlineListenerAttached) return;
+  if (typeof firebase === 'undefined') return;
   try { firebase.database().ref('presence').off(); } catch (e) {}
+  try { firebase.database().ref('users').off(); } catch (e) {}
   onlineListenerAttached = false;
+  usersListenerAttached = false;
 }
 
 function setOnlineUsersFilter(f) {
@@ -1850,179 +1880,13 @@ function formatTimeAgo(ts) {
   return new Date(ts).toLocaleString('ru-RU');
 }
 
-/* Раньше в списке "Онлайн" показывались ТОЛЬКО те, у кого уже есть
-   одобренная запись в participants.json — то есть реально может
-   смотреть книгу рецептов. Проблема: presence-пинг устройство шлёт
-   ВСЕГДА, с самого открытия сайта, ещё до какого-либо одобрения (см.
-   initFirebasePresence) — а значит скрытыми оказывались не только
-   безобидные "застрявшие на экране входа" гости, но и любой, кто
-   получил доступ к функциям сайта в обход обычной проверки (например
-   вручную выставив флаг режима администратора в консоли браузера —
-   см. verifyStoredAdminSession). Такой человек был не виден в списке
-   и, соответственно, не блокируем из него.
-
-   Теперь список показывает ВСЕХ, кто прямо сейчас шлёт presence —
-   у тех, чьей записи в participants.json нет или кто заблокирован,
-   рядом с именем стоит предупреждение "⚠️ нет доступа", а кнопка
-   "🚫 Блок" по-прежнему работает (для незарегистрированных создаёт
-   сразу заблокированную запись). */
+/* Есть ли у человека доступ: нет записи — значит только что
+   зарегистрировался, и доступ есть; закрыт он только блокировкой. */
 function hasSiteAccess(participant) {
-  return !!(participant && !participant.blocked);
-}
-
-/* ================================================================
-   ЗАЯВКИ НА ДОСТУП
-   ================================================================
-   Человек открывает сайт, вводит имя — и его устройство помечает свою
-   запись присутствия признаком «прошу доступ». Администратор видит
-   заявку в панели и выдаёт роли одним нажатием: сайт создаёт запись
-   участника и публикует её. У человека доступ появляется в течение
-   нескольких секунд — фоновая проверка идёт каждые 15 секунд.
-
-   Ключи при этом не нужны вовсе: устройство опознаётся по своему
-   идентификатору, а не по секрету, который надо передавать из рук в
-   руки и который лежал в открытом файле.
-   ================================================================ */
-function accessRequests() {
-  var known = {};
-  participants.forEach(function(p) { known[p.id] = true; });
-  /* Заведения, которыми человек управляет. Главный администратор и
-     владелец сайта управляют всеми, поэтому видят все заявки. */
-  var mine = {};
-  venuesIManage().forEach(function(v) { mine[v.id] = true; });
-
-  return Object.keys(onlineUsers)
-    .filter(function(id) {
-      var e = onlineUsers[id] || {};
-      if (known[id]) return false;          // уже участник — не заявка
-      if (e.wantsAccess !== true) return false;
-      /* Заявка без заведения не показывается никому. Так решено
-         намеренно: показать её всем управляющим значило бы пускать
-         случайного человека с улицы в чужую точку, а показать одному —
-         выбрать наугад, кому именно. Кандидат обязан указать заведение
-         в форме, поэтому «ничьи» заявки остаются только от старых
-         устройств — они переспросят заведение при следующем заходе. */
-      if (!e.venue) return false;
-      return mine[e.venue] === true;
-    })
-    .map(function(id) { return Object.assign({ id: id }, onlineUsers[id]); })
-    .sort(function(a, b) { return (b.askedAt || b.lastSeen || 0) - (a.askedAt || a.lastSeen || 0); });
-}
-
-function renderAccessRequests() {
-  var holder = $('access-requests-list');
-  if (!holder) return;
-  var list = accessRequests();
-
-  var countEl = $('access-requests-count');
-  if (countEl) countEl.textContent = list.length ? String(list.length) : '';
-
-  if (!list.length) {
-    holder.innerHTML = '<p class="admin-panel-hint">Новых заявок нет.</p>';
-    return;
-  }
-
-  holder.innerHTML = list.map(function(r) {
-    var when = r.askedAt || r.lastSeen;
-    return '<div class="participant-item">' +
-      '<div style="min-width:0">' +
-        '<strong>' + esc(r.name || 'Без имени') + '</strong>' +
-        // Телефон — главное, по чему администратор узнаёт человека:
-        // имён «Олег» может быть три, номер один.
-        (r.phone
-          ? '<br><a class="request-phone" href="tel:' + escAttr(String(r.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(r.phone) + '</a>'
-          : '<br><span style="font-size:12px;color:var(--text-faint)">телефон не указан</span>') +
-        (r.venue ? '<br><span class="request-venue">' + esc(venueLabel(r.venue)) + '</span>' : '') +
-        '<br><span style="font-size:12px;color:var(--text-muted)">' +
-          (when ? esc(formatActivityTime(when)) : 'только что') +
-          (isOnlineLive(r) ? ' · сейчас на сайте' : '') +
-        '</span>' +
-      '</div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-        '<button class="btn btn-primary btn-sm" onclick="approveAccessRequest(\'' + escAttr(r.id) + '\')">✅ Одобрить</button>' +
-        '<button class="btn btn-ghost btn-sm" onclick="rejectAccessRequest(\'' + escAttr(r.id) + '\')" title="Скрыть заявку и закрыть доступ этому устройству">✕</button>' +
-      '</div>' +
-    '</div>';
-  }).join('');
-}
-
-/* Одобрение: спрашиваем роли и создаём запись участника. Идентификатор
-   берём тот, что у устройства уже есть, — по нему человек и опознается,
-   никакого ключа передавать не нужно. */
-async function approveAccessRequest(deviceId) {
-  if (!can('participant.keys')) { denyToast('participant.keys'); return; }
-  var entry = onlineUsers[deviceId] || {};
-  var name = entry.name || '';
-
-  var venueId = currentVenueId();
-  var venues = getVenues();
-  if (venues.length > 1) {
-    venueId = await customSelect(
-      'В каком заведении работает ' + (name || 'этот человек') + '?',
-      venues.map(function(v) { return { value: v.id, label: (v.icon ? v.icon + ' ' : '') + v.label }; }),
-      currentVenueId(), '🏠 Заведение');
-    if (!venueId) return;
-  }
-
-  var roles = await showModal({
-    title: '✅ Доступ для «' + (name || 'без имени') + '»',
-    message: 'Отметьте, что человек увидит. Роли можно поменять в любой момент.',
-    withChecklist: rolesForVenue(venueId).map(function(d) {
-      return { value: d.id, label: d.label, hint: d.hint, checked: false, disabled: false };
-    }),
-    okText: '✅ Выдать доступ'
-  });
-  if (roles === null) return;
-
-  var record = {
-    id: deviceId, fingerprint: '', name: name,
-    phone: entry.phone || '',   // остаётся у администратора для связи
-    addedAt: Date.now(), blocked: false, claimed: true, claimedAt: Date.now(),
-    venue: venueId
-  };
-  setParticipantRoles(record, roles);
-  participants.push(record);
-
-  saveParticipantsLocal();
-  renderParticipantsList();
-  renderAccessRequests();
-  showToast('⏳ Сохраняю...');
-  var ok = await syncParticipantsToGithub();
-  if (!ok) { showToast('⚠️ Не удалось опубликовать — попробуйте ещё раз'); return; }
-  logActivity('одобрил заявку на доступ', 'Участники',
-    (name || deviceId) + (roles.length ? ' · ' + roles.map(roleLabel).join(', ') : ' · без ролей'));
-  showToast('✅ Доступ выдан — человек увидит книгу в течение минуты');
-}
-
-/* Отклонение: создаём запись, помеченную заблокированной. Так заявка
-   уходит из списка и не появляется снова, а человек видит понятный
-   экран «Доступ закрыт» вместо бесконечного ожидания. */
-async function rejectAccessRequest(deviceId) {
-  if (!can('participant.keys')) { denyToast('participant.keys'); return; }
-  var entry = onlineUsers[deviceId] || {};
-  var ok = await customConfirm(
-    'Отклонить заявку' + (entry.name ? ' от «' + entry.name + '»' : '') + '?\n\n' +
-    'Устройство увидит экран «Доступ закрыт». Позже можно разблокировать в списке участников.',
-    '✕ Отклонить заявку');
-  if (!ok) return;
-
-  participants.push({
-    id: deviceId, fingerprint: '', name: entry.name || '',
-    addedAt: Date.now(), blocked: true, claimed: true, venue: currentVenueId()
-  });
-  saveParticipantsLocal();
-  renderParticipantsList();
-  renderAccessRequests();
-  var saved = await syncParticipantsToGithub();
-  if (!saved) return;
-  logActivity('отклонил заявку на доступ', 'Участники', entry.name || deviceId);
-  showToast('✕ Заявка отклонена');
+  return !(participant && participant.blocked);
 }
 
 function renderOnlineUsersList() {
-  // Заявки строятся из тех же данных присутствия, поэтому обновляем их
-  // здесь же: один источник — одно место пересчёта.
-  renderAccessRequests();
   var holder = $('online-list');
   var filterRow = $('online-filter-row');
   var badge = $('online-count-badge');
@@ -2035,7 +1899,8 @@ function renderOnlineUsersList() {
     return {
       id: id,
       lastSeen: e.lastSeen || 0,
-      name: e.name || (participant ? participant.name : '') || '',
+      name: (participant ? participant.name : '') || e.name || '',
+      login: (participant && participant.login) || e.login || '',
       ua: e.ua || '',
       live: isOnlineLive(e),
       participant: participant,
@@ -2059,22 +1924,22 @@ function renderOnlineUsersList() {
   });
 
   if (!shown.length) {
-    holder.innerHTML = '<p class="admin-panel-hint">' + (entries.length ? 'Никого не найдено по этому фильтру.' : 'Пока никого с доступом не заходило — список появится, как только кто-то с одобренным доступом откроет сайт.') + '</p>';
+    holder.innerHTML = '<p class="admin-panel-hint">' + (entries.length ? 'Никого не найдено по этому фильтру.' : 'Пока никто не заходил — список появится, как только кто-то войдёт на сайт.') + '</p>';
     return;
   }
 
   holder.innerHTML = shown.map(function(x) {
     var roleBadge = participantHasRole(x.participant, 'admin') ? '<span class="online-member-badge">👑 админ</span>' : '';
-    var accessBadge = !x.hasAccess ? '<span class="online-member-badge" style="background:var(--warning);color:#1a1a1a" title="Нет одобренной записи участника или заблокирован, но при этом реально на сайте — стоит проверить">⚠️ нет доступа</span>' : '';
+    var accessBadge = !x.hasAccess ? '<span class="online-member-badge" style="background:var(--warning);color:#1a1a1a" title="Заблокирован, но всё ещё на сайте — стоит выкинуть кнопкой «✕ Выйти»">⚠️ заблокирован</span>' : '';
     var itemClass = 'participant-item online-item' + (x.live ? ' is-live' : '') + (!x.hasAccess ? ' is-blocked' : '');
     return '<div class="' + itemClass + '">' +
       '<div>' +
         '<span class="online-dot"></span><strong>' + esc(x.name || 'Без имени') + '</strong>' + roleBadge + accessBadge +
-        '<br><span style="font-size:12px;color:var(--text-muted)">' + esc(x.id) + ' · ' + (x.live ? '🟢 на сайте сейчас' : 'был(а) ' + formatTimeAgo(x.lastSeen)) + '</span>' +
+        '<br><span style="font-size:12px;color:var(--text-muted)">' + (x.login ? esc(x.login) + ' · ' : '') + (x.live ? '🟢 на сайте сейчас' : 'был(а) ' + formatTimeAgo(x.lastSeen)) + '</span>' +
       '</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
-        '<button class="btn btn-sm btn-danger" onclick="toggleOnlineUserBlock(\'' + escAttr(x.id) + '\',\'' + escAttr(x.name || '') + '\')" title="Закрыть доступ этому устройству насовсем">🚫 Блок</button>' +
-        '<button class="btn btn-ghost btn-sm" onclick="removeOnlinePresence(\'' + escAttr(x.id) + '\')" title="Закрыть доступ насовсем и немедленно выкинуть на экран входа, если устройство сейчас на связи">✕ Выйти</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="toggleOnlineUserBlock(\'' + escAttr(x.id) + '\',\'' + escAttr(x.name || '') + '\')" title="Закрыть доступ этой учётной записи">🚫 Блок</button>' +
+        '<button class="btn btn-ghost btn-sm" onclick="removeOnlinePresence(\'' + escAttr(x.id) + '\')" title="Выкинуть на экран входа прямо сейчас. Доступ не закрывается — войти можно снова паролем">✕ Выйти</button>' +
       '</div>' +
     '</div>';
   }).join('');
@@ -2095,9 +1960,10 @@ async function toggleOnlineUserBlock(id, name) {
     if (!ok) return;
     p.blocked = willBlock;
   } else {
-    var ok2 = await customConfirm('Заблокировать это устройство? Оно ещё не было одобрено — запись будет создана сразу заблокированной, и доступ на сайт этому устройству будет закрыт.');
+    var ok2 = await customConfirm('Заблокировать «' + (name || 'этого человека') + '»? Доступ к сайту для его учётной записи будет закрыт.');
     if (!ok2) return;
-    participants.push({ id: id, fingerprint: '', name: name || '', addedAt: Date.now(), blocked: true, role: 'viewer', claimed: true });
+    var prof = (registeredUsers && registeredUsers[id]) || onlineUsers[id] || {};
+    participants.push({ id: id, login: prof.login || '', name: name || prof.name || '', phone: prof.phone || '', telegram: prof.telegram || null, addedAt: Date.now(), blocked: true, roles: [], role: 'viewer' });
   }
 
   saveParticipantsLocal();
@@ -2105,27 +1971,16 @@ async function toggleOnlineUserBlock(id, name) {
   if (currentTab === 'admin') renderParticipantsList();
   showToast('⏳ Сохраняю...');
   var saved = await syncParticipantsToGithub();
-  if (saved) showToast(p && !p.blocked ? '🔓 Доступ открыт' : '🚫 Доступ закрыт');
+  if (saved) {
+    var nowBlocked = participants.some(function(x) { return x.id === id && x.blocked; });
+    if (nowBlocked) await signalDeviceKick(id);
+    showToast(nowBlocked ? '🚫 Доступ закрыт' : '🔓 Доступ открыт');
+  }
   // при saved===false внутри syncParticipantsToGithub уже показан toast с точной причиной
 }
 
-/* "✕ Выйти" — закрывает доступ этому устройству НАСОВСЕМ (так же, как
-   "🚫 Блок": participants.json получает/обновляет запись с
-   blocked:true) И, если устройство сейчас на связи, немедленно
-   выкидывает его на экран входа — не дожидаясь, пока оно само зайдёт
-   на сайт в следующий раз. На той стороне при получении команды
-   "kick" полностью сбрасывается локальное состояние браузера,
-   включая флаг режима администратора (см. слушатель 'kicks/' + myId
-   в initFirebasePresence) — это важно для случая, когда флаг был
-   выставлен вручную (в обход настоящего GitHub-ключа): после сброса
-   и перезагрузки такое устройство пройдёт verifyStoredAdminSession и
-   ensureParticipantName заново, как обычный гость, и увидит "Доступ
-   закрыт" благодаря только что выставленной блокировке. */
-/* Отправляет устройству команду «выйти» по живому каналу Firebase — то
-   же самое, что делает кнопка «✕ Выйти» в списке «Онлайн». Срабатывает
-   мгновенно, если человек прямо сейчас на сайте. Если он офлайн —
-   ничего страшного: доступ всё равно закроется, это подхватит фоновая
-   проверка (pollAccessStatus) при следующем открытии сайта. */
+/* Команда «выйти из учётной записи» по живому каналу Firebase. Если
+   человек сейчас на сайте, его выкинет на экран входа мгновенно. */
 function signalDeviceKick(id) {
   if (typeof firebase === 'undefined') return Promise.resolve();
   try {
@@ -2139,63 +1994,40 @@ function signalDeviceKick(id) {
 }
 
 async function removeOnlinePresence(id) {
-  if (!can('participant.remove')) { denyToast('participant.remove'); return; }
+  if (!can('participant.block')) { denyToast('participant.block'); return; }
   if (typeof firebase === 'undefined') { showToast('⚠️ Онлайн-список сейчас недоступен'); return; }
-  var ok = await customConfirm('Закрыть доступ этому устройству насовсем и выкинуть его на экран входа прямо сейчас (если оно на связи)?');
+  var ok = await customConfirm('Выкинуть этого человека на экран входа прямо сейчас?\n\nДоступ не закрывается: он сможет снова войти своим логином и паролем. Чтобы закрыть доступ, нажмите «🚫 Блок».');
   if (!ok) return;
-
-  // Закрываем доступ так же, как кнопка "🚫 Блок" — блокируем
-  // существующую запись участника или создаём новую сразу
-  // заблокированной, если её раньше не было.
-  var p = participants.filter(function(x) { return x.id === id; })[0];
-  if (p) {
-    p.blocked = true;
-  } else {
-    var entry = onlineUsers[id] || {};
-    participants.push({ id: id, fingerprint: '', name: entry.name || '', addedAt: Date.now(), blocked: true, role: 'viewer', claimed: true });
-  }
-  saveParticipantsLocal();
-  if (currentTab === 'admin') renderParticipantsList();
-
-  // Как и раньше — убираем из списка "Онлайн" сразу, не дожидаясь
-  // ответа сервера, чтобы UI реагировал мгновенно; если что-то пойдёт
-  // не так, вернём запись обратно (см. catch ниже).
   var previousEntry = onlineUsers[id];
   delete onlineUsers[id];
   renderOnlineUsersList();
-
   try {
-    var db = firebase.database();
-    await db.ref('kicks/' + id).set(firebase.database.ServerValue.TIMESTAMP); // сработает, только если устройство сейчас на связи
-    await db.ref('presence/' + id).remove();
-    showToast('⏳ Сохраняю блокировку...');
-    var saved = await syncParticipantsToGithub();
-    if (saved) showToast('🚫 Доступ закрыт, команда на выход отправлена');
-    // при saved===false внутри syncParticipantsToGithub уже показан toast с точной причиной
+    await firebase.database().ref('kicks/' + id).set(firebase.database.ServerValue.TIMESTAMP);
+    await firebase.database().ref('presence/' + id).remove();
+    showToast('✅ Команда на выход отправлена');
   } catch (e) {
-    if (previousEntry) onlineUsers[id] = previousEntry; // не получилось — возвращаем запись обратно в список
+    if (previousEntry) onlineUsers[id] = previousEntry;
     renderOnlineUsersList();
     showToast('⚠️ Не удалось выполнить: ' + (e.message || e));
   }
 }
 
 /* ================================================================
-   НАСТРОЙКИ САЙТА (сейчас — только Telegram-юзернейм администратора)
+   НАСТРОЙКИ САЙТА
    ================================================================
    Хранится в site-config.json рядом с recipes.json/participants.json —
    читают все (без авторизации), пишет только администратор (через
-   уже настроенный GitHub-токен). Нужно, чтобы гость при первом входе
-   мог одним нажатием отправить своё имя и код устройства администратору
-   в Telegram, не спрашивая его лично.
+   уже настроенный GitHub-токен).
    ================================================================ */
 const SITE_CONFIG_KEY = 'r20_site_config_cache';
 const SITE_CONFIG_PATH = 'site-config.json';
 
 var SITE_CONFIG_DEFAULTS = {
-  adminTelegram: '', adminTelegramGroup: '', customTabs: [], categories: [],
-  // Публичные (не секретные) координаты репозитория — нужны гостю, чтобы
-  // при вводе ключа прочитать participants.json напрямую через GitHub API,
-  // минуя задержку GitHub Pages. См. getPublicRepoRef.
+  // Бот для кнопки «Привязать Telegram» при регистрации (username бота).
+  telegramLoginBot: '', customTabs: [], categories: [],
+  // Публичные (не секретные) координаты репозитория — нужны, чтобы
+  // прочитать participants.json напрямую через GitHub API, минуя задержку
+  // GitHub Pages. См. getPublicRepoRef.
   repoOwner: '', repoName: '', repoBranch: ''
 };
 var siteConfig = Object.assign({}, SITE_CONFIG_DEFAULTS);
@@ -2211,10 +2043,6 @@ function saveSiteConfigLocal() {
   try { localStorage.setItem(SITE_CONFIG_KEY, JSON.stringify(siteConfig)); } catch (e) {}
 }
 
-/* Всегда реально ходит в сеть за свежим site-config.json (не полагается
-   на кэш) — вызывается перед КАЖДОЙ отправкой заявки в Telegram, чтобы,
-   если администратор успел поменять юзернейм/ссылку на группу, гость
-   отправлял сообщение уже по новым данным, а не по старым из localStorage. */
 /* Откуда реально взяты настройки, показанные сейчас:
      'github'  — только что получены с сервера, можно смело публиковать
                  поверх (мы видим актуальную версию);
@@ -2237,6 +2065,7 @@ async function syncSiteConfigFromGithub() {
     if (data && typeof data === 'object') {
       siteConfigSource = 'github';
       siteConfig = Object.assign({}, SITE_CONFIG_DEFAULTS, data);
+      selfRecordCache = null; // цех из регистрации проверяется по свежему списку разделов
       saveSiteConfigLocal();
       updateTelegramConfigField();
       renderSectionNavTabs();
@@ -2278,10 +2107,8 @@ function syncSiteConfigToGithub() {
 }
 
 function updateTelegramConfigField() {
-  var input = $('admin-telegram-username');
-  if (input && document.activeElement !== input) input.value = siteConfig.adminTelegram || '';
-  var groupInput = $('admin-telegram-group');
-  if (groupInput && document.activeElement !== groupInput) groupInput.value = siteConfig.adminTelegramGroup || '';
+  var input = $('admin-telegram-bot');
+  if (input && document.activeElement !== input) input.value = siteConfig.telegramLoginBot || '';
 }
 
 /* ================================================================
@@ -2508,7 +2335,28 @@ function defaultSectionTab() {
 
 function goToDefaultSection() {
   var t = defaultSectionTab();
+  updateNoAccessNote(!t && !isAdmin());
   if (t) switchTab(t);
+}
+
+/* Только что зарегистрированный человек ещё без ролей: разделов ему не
+   видно, и вместо пустого экрана объясняем, что происходит. Роли
+   подтягиваются фоновой проверкой — разделы появятся сами. */
+function updateNoAccessNote(show) {
+  var el = $('no-access-note');
+  if (!show) { if (el) el.remove(); return; }
+  if (el) return;
+  var host = $('sections-content');
+  if (!host) return;
+  var me = getMyParticipantRecord();
+  var name = (me && me.name) ? me.name.split(' ')[0] : '';
+  host.insertAdjacentHTML('afterbegin',
+    '<div id="no-access-note" class="no-access-note">' +
+      '<div style="font-size:44px;margin-bottom:10px">👋</div>' +
+      '<h2>' + (name ? esc(name) + ', добро пожаловать!' : 'Добро пожаловать!') + '</h2>' +
+      '<p>Учётная запись создана. Администратор ещё не открыл вам разделы книги рецептов — ' +
+      'как только он выдаст доступ, они появятся здесь сами, обновлять страницу не нужно.</p>' +
+    '</div>');
 }
 
 /* ================================================================
@@ -3094,14 +2942,14 @@ async function removeVenue(id) {
   doomedSections.forEach(function(s) { doomedRecipes += recipesForSection(s.id).length; });
   var doomedPurchase = purchaseCategories.filter(function(c) { return purchaseCategoryVenueId(c) === id; }).length;
   var doomedKeys = participants.filter(function(p) {
-    return !isRevokedRecord(p) && participantVenueId(p) === id;
+    return !isRevokedRecord(p) && p.venue === id;
   }).length;
 
   var ok = await customConfirm(
     'Удалить заведение «' + v.label + '» со всем содержимым?\n\n' +
     'Пропадут: разделов — ' + doomedSections.length + ', рецептов — ' + doomedRecipes +
     (doomedPurchase ? ', цехов и поставщиков в закупке — ' + doomedPurchase : '') + '.\n\n' +
-    (doomedKeys ? 'Ключи доступа этого заведения (' + doomedKeys + ') перестанут действовать — их владельцы потеряют доступ.\n\n' : '') +
+    (doomedKeys ? 'Участники, привязанные к этому заведению (' + doomedKeys + '), потеряют доступ.\n\n' : '') +
     'Это действие необратимо.',
     '🗑️ Удалить заведение'
   );
@@ -3391,7 +3239,7 @@ function participantVenueId(p) {
    работал даже по устаревшей копии данных (см. isRevokedRecord). */
 function revokeVenueKeys(venueId, venueName) {
   var affected = participants.filter(function(p) {
-    return !isRevokedRecord(p) && participantVenueId(p) === venueId;
+    return !isRevokedRecord(p) && p.venue === venueId;
   });
   if (!affected.length) return 0;
   var by = currentActorLabel();
@@ -3840,10 +3688,12 @@ async function syncPurchaseFromGithub() {
     incomingCategories.forEach(function(c) {
       var localResidualById = {};
       var localReorderById = {};
-      purchaseRowsFor(c.id).forEach(function(r) { localResidualById[r.id] = r.residual; localReorderById[r.id] = r.reorder; });
+      var localStockById = {};
+      purchaseRowsFor(c.id).forEach(function(r) { localResidualById[r.id] = r.residual; localReorderById[r.id] = r.reorder; localStockById[r.id] = r.stock; });
       incomingData[c.id].forEach(function(r) {
         r.residual = (r.id in localResidualById) ? localResidualById[r.id] : '';
         r.reorder = (r.id in localReorderById) ? localReorderById[r.id] : '';
+        r.stock = (r.id in localStockById && localStockById[r.id] != null) ? localStockById[r.id] : '';
       });
     });
 
@@ -3882,184 +3732,18 @@ function schedulePurchaseSync() {
   purchaseSyncDebounceTimer = setTimeout(function() { syncPurchaseToGithub(); }, 900);
 }
 
-async function saveAdminTelegramUsername() {
+/* Бот для кнопки «Привязать Telegram» на экране регистрации. Чтобы
+   кнопка Telegram Login заработала, боту в @BotFather нужно указать
+   домен сайта: /setdomain. */
+async function saveTelegramLoginBot() {
   if (!can('site.settings')) { denyToast('site.settings'); return; }
-  var input = $('admin-telegram-username');
+  var input = $('admin-telegram-bot');
   if (!input) return;
-  var val = input.value.trim().replace(/^@/, '');
-  siteConfig.adminTelegram = val;
+  siteConfig.telegramLoginBot = normalizeTelegramUsername(input.value);
+  input.value = siteConfig.telegramLoginBot;
   showToast('⏳ Сохраняю...');
   var ok = await syncSiteConfigToGithub();
-  if (ok) showToast('✅ Telegram-юзернейм сохранён');
-  // при ok===false внутри syncSiteConfigToGithub уже показан toast с точной причиной — не перезаписываем его
-}
-
-/* Ссылка-приглашение в Telegram-группу администратора. Если заполнено —
-   используется ВМЕСТО личного юзернейма выше: гость открывает эту
-   ссылку и сам пишет туда сообщение с именем и кодом устройства
-   (см. requireTelegramSend). */
-async function saveAdminTelegramGroupLink() {
-  if (!can('site.settings')) { denyToast('site.settings'); return; }
-  var input = $('admin-telegram-group');
-  if (!input) return;
-  var val = input.value.trim();
-  siteConfig.adminTelegramGroup = val;
-  showToast('⏳ Сохраняю...');
-  var ok = await syncSiteConfigToGithub();
-  if (ok) showToast('✅ Ссылка на группу сохранена');
-  // при ok===false внутри syncSiteConfigToGithub уже показан toast с точной причиной — не перезаписываем его
-}
-
-/* Предлагаем гостю после ввода имени отправить его имя и код устройства
-   администратору в Telegram одним нажатием — чтобы не диктовать код
-   голосом. Работает только если администратор один раз указал свой
-   Telegram-юзернейм в админ-панели. */
-/* Ссылка на Telegram для отправки заявки — обычная https://t.me/...
-   ссылка, без кастомных tg:// протоколов и таймеров-фолбэков (раньше
-   именно эта логика иногда вместо Telegram открывала пустую
-   telegram.org: если сообщение не успевало уйти по tg://, код через
-   1200мс тихо открывал веб-фолбэк, и при пустом/некорректном
-   юзернейме t.me/?text=... редиректил на главную telegram.org).
-   Обычная ссылка t.me сама по себе работает как нужно в любом
-   браузере и на любом устройстве: на телефоне её подхватывает
-   установленное приложение Telegram, иначе открывается веб-версия —
-   никаких скрытых шагов.
-   Для группы используем ссылку-приглашение как есть (Telegram не
-   поддерживает предзаполнение текста для групп по инвайт-ссылке —
-   гость откроет группу и напишет сообщение сам). Для личного
-   юзернейма — ссылка с уже готовым текстом. */
-function getTelegramSendUrl(name) {
-  if (siteConfig.adminTelegramGroup) return siteConfig.adminTelegramGroup;
-  if (siteConfig.adminTelegram) {
-    var text = buildAccessRequestText(name);
-    return 'https://t.me/' + encodeURIComponent(siteConfig.adminTelegram) + '?text=' + encodeURIComponent(text);
-  }
-  return null;
-}
-
-function openTelegramSend(name) {
-  var url = getTelegramSendUrl(name);
-  if (!url) { showToast('⚠️ Администратор пока не указал Telegram для приёма заявок'); return; }
-  window.open(url, '_blank', 'noopener');
-}
-
-function buildAccessRequestText(name) {
-  var code = getCombinedAccessCode();
-  return 'Здравствуйте! Хочу получить доступ к книге рецептов Route 20 🍕\nИмя: ' + (name || '—') + '\nКод устройства: ' + code;
-}
-
-/* Сообщение для случая "ключ несколько раз подряд не подошёл" —
-   отдельный текст от обычной первой заявки, чтобы администратор сразу
-   видел контекст (это не первое обращение, а результат неудачного
-   подбора) и мог решить, выдавать ли новый ключ. */
-function buildKeyLockedRequestText(name) {
-  var code = getCombinedAccessCode();
-  return '⚠️ Не подошёл ключ доступа к книге рецептов Route 20 (несколько попыток подряд).\nИмя: ' + (name || '—') + '\nКод устройства: ' + code + '\nПрошу выдать/уточнить ключ.';
-}
-
-/* Сообщение с экрана "Доступ закрыт" — гость просит пересмотреть
-   блокировку или выдать новый ключ. Тоже отдельный текст, чтобы
-   администратор сразу видел, что пишет именно заблокированный. */
-function buildBlockedRequestText(name) {
-  var code = getCombinedAccessCode();
-  return '🔒 Мне закрыли доступ к книге рецептов Route 20, прошу пересмотреть или выдать новый ключ.\nИмя: ' + (name || '—') + '\nКод устройства: ' + code;
-}
-
-/* ================================================================
-   КНОПКИ «ЗАПРОСИТЬ КЛЮЧ» — ПОЧЕМУ ЭТО ССЫЛКИ, А НЕ КНОПКИ
-   ================================================================
-   Раньше кнопка сначала тянула свежий site-config.json (вдруг
-   администратор сменил юзернейм), и только потом вызывала
-   window.open. Между нажатием и открытием оказывался await, то есть
-   ожидание сети, — а браузер разрешает открыть новую вкладку только
-   в непосредственный ответ на нажатие. Ожидание этот «жест» съедало,
-   и открытие молча блокировалось: человек нажимал, и не происходило
-   ничего. На телефоне блокировка строже, поэтому там кнопка вообще
-   выглядела нерабочей картинкой.
-
-   Теперь это обычная ссылка <a href>: переход делает сам браузер, без
-   участия JS, и блокировать нечего. Свежесть адреса при этом не
-   потеряли — конфиг подтягивается в фоне сразу при показе экрана и
-   переписывает href (см. refreshRequestLinkHref). Пока он едет,
-   ссылка уже рабочая, просто с прежним адресом.
-   ================================================================ */
-
-/* Собирает адрес заявки. kind: 'first' — первое обращение,
-   'keylocked' — ключ не подошёл, 'blocked' — доступ закрыли. */
-function buildRequestUrl(kind, name) {
-  if (siteConfig.adminTelegramGroup) return siteConfig.adminTelegramGroup;
-  if (!siteConfig.adminTelegram) return null;
-  var text = (kind === 'blocked') ? buildBlockedRequestText(name)
-    : (kind === 'keylocked') ? buildKeyLockedRequestText(name)
-    : buildAccessRequestText(name);
-  return 'https://t.me/' + encodeURIComponent(siteConfig.adminTelegram) + '?text=' + encodeURIComponent(text);
-}
-
-/* Разметка ссылки-заявки. Если администратор ещё не указал Telegram,
-   ссылки нет — вместо неё кнопка, которая честно об этом скажет. */
-function requestLinkHtml(kind, name, label, elId) {
-  var url = buildRequestUrl(kind, name);
-  if (!url) {
-    return '<button type="button" class="btn btn-primary btn-sm" onclick="showToast(\'⚠️ Администратор пока не указал Telegram для приёма заявок\')">' + esc(label) + '</button>';
-  }
-  return '<a class="btn btn-primary btn-sm" id="' + escAttr(elId) + '" href="' + escAttr(url) + '" target="_blank" rel="noopener"' +
-    ' data-request-kind="' + escAttr(kind) + '" data-request-name="' + escAttr(name || '') + '">' + esc(label) + '</a>';
-}
-
-/* Фоновое обновление адреса: тянем свежий конфиг и переписываем href
-   уже показанных ссылок. Нажатие в этот момент не ломается — просто
-   уйдёт по прежнему адресу. */
-async function refreshRequestLinkHref() {
-  var ok = await syncSiteConfigFromGithub();
-  if (!ok) return;
-  document.querySelectorAll('a[data-request-kind]').forEach(function(a) {
-    var url = buildRequestUrl(a.dataset.requestKind, a.dataset.requestName || '');
-    if (url) a.href = url;
-  });
-}
-
-/* Обязательный шаг перед просмотром: гость должен отправить
-   администратору своё имя и код устройства в Telegram. Один экран,
-   одна кнопка: показываем имя+код для копирования и сразу открываем
-   Telegram по клику той же кнопки — без промежуточных "вступите в
-   группу"/"отправили?"-шагов и без ожидания технического
-   подтверждения доставки (это и так невозможно проверить со
-   страницы). Дальше гость просто попадает на экран ожидания, который
-   сам следит за одобрением.
-
-   ВАЖНО: перед показом каждый раз заново тянем site-config.json с
-   GitHub (а не берём то, что было закэшировано при загрузке страницы) —
-   если администратор успел поменять юзернейм или ссылку на группу,
-   гость увидит и отправит сообщение уже по новым данным. */
-async function requireTelegramSend(name) {
-  await syncSiteConfigFromGithub();
-  if (!siteConfig.adminTelegram && !siteConfig.adminTelegramGroup) return; // администратор ничего не указал — этот шаг попросту недоступен, пропускаем
-
-  var isGroup = !!siteConfig.adminTelegramGroup;
-  await showModal({
-    title: '📤 Один короткий шаг',
-    message: isGroup
-      ? 'Отправьте администратору своё имя и код устройства в Telegram-группе — так он сможет одобрить вам доступ. Имя и код ниже также можно скопировать по отдельности.'
-      : 'Отправьте администратору это сообщение в Telegram — так он сможет одобрить вам доступ. Сообщение уже готово, останется нажать «Отправить» в Telegram. Если он не откроется сам, имя и код ниже можно скопировать и отправить любым другим способом.',
-    messageHtml: buildNameCodeCopyHtml(name, getCombinedAccessCode()),
-    // Telegram открывает ССЫЛКА в подвале окна, а не действие после
-    // закрытия: открытие вкладки должно происходить прямо по нажатию,
-    // иначе браузер (особенно на телефоне) молча его заблокирует.
-    footerHtml: '<div style="text-align:center">' +
-      requestLinkHtml('first', name, '📤 Открыть Telegram', 'first-request-btn') +
-      '</div>',
-    withInput: false,
-    hideCancel: true,
-    okText: 'Готово, отправил'
-  });
-}
-
-/* Оставлена для совместимости со старыми вкладками, которые могли
-   загрузиться до обновления: там в разметке ещё стоит onclick на неё.
-   Открываем сразу, без ожидания сети, — иначе браузер заблокирует. */
-function resendTelegramRequest() {
-  var name = localStorage.getItem(DEVICE_NAME_KEY) || '';
-  openTelegramSend(name);
+  if (ok) showToast(siteConfig.telegramLoginBot ? '✅ Бот сохранён' : '✅ Бот убран — при регистрации Telegram вписывают вручную');
 }
 
 
@@ -4097,6 +3781,9 @@ function purgeOldRevoked(list) {
   var now = Date.now();
   return (list || []).filter(function(p) {
     if (!isRevokedRecord(p)) return true;
+    // Учётная запись в Firebase остаётся и после удаления участника, и без
+    // этой пометки она через месяц снова появилась бы в списке сама.
+    if (p.login) return true;
     return (now - (p.revokedAt || 0)) < REVOKED_KEEP_MS;
   });
 }
@@ -4106,92 +3793,8 @@ function activeParticipants(list) {
   return (list || []).filter(function(p) { return !isRevokedRecord(p); });
 }
 
-/* ================================================================
-   ОТПЕЧАТКИ КЛЮЧЕЙ ДОСТУПА
-   ================================================================
-   Раньше ключ был идентификатором записи и лежал в participants.json
-   как есть. Файл раздаётся сайтом всем подряд, поэтому любой, кто знал
-   адрес, мог открыть его и войти по чужому ключу.
-
-   Теперь в файле хранится только необратимый отпечаток ключа
-   (SHA-256). При входе сайт считает отпечаток от введённого ключа и
-   сравнивает. Из отпечатка ключ не восстановить, а перебрать нельзя:
-   у ключа больше двух миллиардов комбинаций.
-
-   Совместимость: записи старого вида (где id и есть ключ) продолжают
-   работать, пока их не переведут — см. migrateKeysToHashes.
-   ================================================================ */
-
-/* Отпечаток ключа. Регистр и дефисы не важны: человек может ввести
-   ключ как угодно, а отпечаток должен получиться один и тот же. */
-async function hashAccessKey(key) {
-  var normalized = String(key || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!normalized) return '';
-  if (!(window.crypto && window.crypto.subtle)) return ''; // без шифрования браузера отпечаток не посчитать
-  var bytes = new TextEncoder().encode('r20:' + normalized);
-  var digest = await window.crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest))
-    .map(function(b) { return b.toString(16).padStart(2, '0'); })
-    .join('');
-}
-
-/* Отпечаток ключа этого устройства. Считается один раз при запуске:
-   проверка «кто я» вызывается часто и должна быть мгновенной. */
-var myKeyHash = '';
-
-async function computeMyKeyHash() {
-  var key = '';
-  try { key = localStorage.getItem(MANUAL_CODE_KEY) || localStorage.getItem(DEVICE_ID_KEY) || ''; } catch (e) {}
-  myKeyHash = key ? await hashAccessKey(key) : '';
-  return myKeyHash;
-}
-
-function findMyRecordIn(list) {
-  var myId = getDeviceId();
-  var myFp = getDeviceFingerprint();
-  return (list || []).filter(function(p) {
-    if (isRevokedRecord(p)) return false; // ключ отозван — записи для нас нет
-    if (p.id === myId) return true;
-    // Запись нового вида: сам ключ в ней не хранится, только отпечаток.
-    if (myKeyHash && p.keyHash && p.keyHash === myKeyHash) return true;
-    if (myFp && p.fingerprint && p.fingerprint === myFp) return true;
-    return false;
-  })[0] || null;
-}
-
-function getMyParticipantRecord() {
-  return findMyRecordIn(participants);
-}
-
-/* Статус доступа этого устройства:
-   'approved' — есть в списке участников и не заблокирован;
-   'pending'  — администратор ещё не добавил (не одобрил) это устройство;
-   'blocked'  — было одобрено, но потом заблокировано.
-   Раньше по умолчанию доступ был открыт всем, а список участников
-   служил только для последующей блокировки. Теперь наоборот: доступ
-   открывается только после того, как администратор явно добавил
-   человека в список — это и есть "одобрение". */
-async function checkParticipantStatus() {
-  if (isAdmin()) return 'approved';
-  await syncParticipantsFromGithub();
-  var me = getMyParticipantRecord();
-  if (!me && !myKeyHash) {
-    // Тот же случай: отпечаток мог ещё не посчитаться.
-    await computeMyKeyHash();
-    me = getMyParticipantRecord();
-  }
-  if (!me) return 'pending';
-  return me.blocked ? 'blocked' : 'approved';
-}
-
-/* Ссылка "Я разработчик (владелец) — войти", которая должна быть
-   доступна на ЛЮБОМ из этих неавторизованных экранов (ожидание,
-   блокировка), а не только на самом первом экране знакомства —
-   иначе владелец, открывший сайт с нового устройства/браузера, может
-   застрять на экране ожидания без единого способа попасть в свой же
-   режим администратора. Вход не зависит от статуса участника: как
-   только ключ подходит, isAdmin() становится true и весь этот экран
-   больше не показывается (см. вызов reload() после успеха). */
+/* Ссылка «Я разработчик (владелец) — войти» на экранах блокировки:
+   владелец не должен застрять на них без способа войти по ключу. */
 function ownerLoginLinkHtml() {
   return '<p style="margin-top:18px;padding-top:14px;border-top:1px solid var(--glass-border)">' +
     '<span onclick="ownerLoginFromGateScreen()" style="color:var(--text-muted);font-size:12px;text-decoration:underline;cursor:pointer">🔑 Я разработчик (владелец) — войти</span>' +
@@ -4203,77 +3806,32 @@ async function ownerLoginFromGateScreen() {
   if (loggedIn) location.reload(); // вошли как владелец — дальше initApp откроет обычный интерфейс
 }
 
-function showBlockedScreen() {
-  // Этот экран сам занимает всю страницу вместо содержимого сайта,
-  // поэтому замок доступа снимаем — иначе правило gate-locked
-  // (см. встроенный стиль в <head>) скрыло бы и его тоже.
+function gateScreen(icon, title, text, extraHtml) {
   document.documentElement.classList.remove('gate-locked');
-  var name = localStorage.getItem(DEVICE_NAME_KEY) || '';
-  document.body.innerHTML =
-    '<div style="min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px">' +
-      '<div>' +
-        '<div style="font-size:56px;margin-bottom:16px">🔒</div>' +
-        '<h2 style="font-family:var(--font-display);margin-bottom:10px">Доступ закрыт</h2>' +
-        '<p style="color:var(--text-muted);max-width:320px;margin:0 auto">Если считаете, что это ошибка — обратитесь к администратору.</p>' +
-        (name ? buildNameCodeCopyHtml(name, getCombinedAccessCode()) : '<p style="color:var(--text-muted);font-size:13px;margin-top:10px">Код устройства: ' + esc(getCombinedAccessCode()) + '</p>') +
-        '<p style="margin-top:14px">' + requestLinkHtml('blocked', name, '📤 Запросить ключ у администратора', 'blocked-request-btn') + '</p>' +
-        ownerLoginLinkHtml() +
-      '</div>' +
-    '</div>';
-  refreshRequestLinkHref(); // адрес мог смениться уже после блокировки — обновляем в фоне
-}
-
-/* Экран ожидания одобрения. Гость уже представился (и, если настроен
-   Telegram, отправил заявку) — теперь остаётся ждать, пока
-   администратор добавит его код в список участников. Пока это не
-   произошло, страница сама, без участия гостя, проверяет список
-   каждые 3 секунды и открывает доступ, как только он появится. */
-var pendingPollTimer = null;
-function showPendingScreen() {
-  // Этот экран сам занимает всю страницу вместо содержимого сайта,
-  // поэтому замок доступа снимаем — иначе правило gate-locked
-  // (см. встроенный стиль в <head>) скрыло бы и его тоже.
-  document.documentElement.classList.remove('gate-locked');
-  var name = localStorage.getItem(DEVICE_NAME_KEY) || '';
-  /* Экран ожидания после отправки заявки. Раньше здесь была инструкция
-     «напишите администратору в Telegram» — теперь писать никому не
-     нужно: заявка уже у него в панели, и доступ откроется сам. */
   document.body.innerHTML =
     '<div style="min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px">' +
       '<div style="max-width:360px">' +
-        '<div style="font-size:56px;margin-bottom:16px">⏳</div>' +
-        '<h2 style="margin-bottom:10px">Заявка отправлена</h2>' +
-        '<p style="color:var(--text-muted);margin:0 auto 14px">' +
-          (name ? esc(name) + ', ваша заявка ушла администратору. ' : 'Заявка ушла администратору. ') +
-          'Как только её одобрят, страница сама откроет книгу рецептов — обновлять ничего не нужно и писать никому не надо.' +
-        '</p>' +
-        '<p style="color:var(--text-muted);font-size:12px;margin:10px 0 18px" id="pending-status-line">Проверяю каждые 3 секунды…</p>' +
-
-        // Запасной путь: ключ, выданный заранее, или одобрение, которое
-        // не доехало из-за отсутствия связи с базой заявок.
-        '<p style="margin-top:6px"><button type="button" class="btn btn-ghost btn-sm" onclick="requireAccessKey(' + JSON.stringify(name) + ')">🔑 У меня есть ключ доступа</button></p>' +
-
-        // Если человека уже одобрили в другом браузере — можно перенести
-        // доступ кодом, не дожидаясь новой заявки.
-        '<p style="margin-top:8px"><button type="button" class="btn btn-ghost btn-sm" onclick="promptEnterAccessCode()">🔗 Перенести доступ из другого браузера</button></p>' +
-
+        '<div style="font-size:56px;margin-bottom:16px">' + icon + '</div>' +
+        '<h2 style="font-family:var(--font-display);margin-bottom:10px">' + esc(title) + '</h2>' +
+        '<p style="color:var(--text-muted);margin:0 auto 18px">' + esc(text) + '</p>' +
+        (extraHtml || '') +
         ownerLoginLinkHtml() +
       '</div>' +
     '</div>';
-  schedulePendingPoll();
 }
 
-function schedulePendingPoll() {
-  clearTimeout(pendingPollTimer);
-  pendingPollTimer = setTimeout(async function() {
-    await syncParticipantsFromGithub();
-    var me = getMyParticipantRecord();
-    if (me && me.blocked) { showBlockedScreen(); return; }
-    if (me && !me.blocked) { location.reload(); return; } // одобрили — перезагружаем, дальше initApp пройдёт как обычно
-    var line = $('pending-status-line');
-    if (line) line.textContent = 'Проверено ' + new Date().toLocaleTimeString('ru-RU') + ' — пока ждём. Проверяю каждые 3 секунды…';
-    schedulePendingPoll();
-  }, 3000);
+function showBlockedScreen() {
+  var login = myLogin();
+  gateScreen('🔒', 'Доступ закрыт',
+    'Администратор закрыл доступ для учётной записи' + (login ? ' «' + login + '»' : '') + '. Если считаете, что это ошибка, — обратитесь к администратору.',
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="signOutAccountNow()">🚪 Выйти из учётной записи</button>');
+}
+
+function showRemovedScreen() {
+  var login = myLogin();
+  gateScreen('🗑', 'Учётная запись удалена',
+    'Администратор удалил учётную запись' + (login ? ' «' + login + '»' : '') + ' из списка участников. Если доступ нужен снова — обратитесь к администратору.',
+    '<button type="button" class="btn btn-ghost btn-sm" onclick="signOutAccountNow()">🚪 Выйти из учётной записи</button>');
 }
 
 var participantsFilter = 'all'; // 'all' | 'active' | 'blocked' | 'keys'
@@ -4287,86 +3845,41 @@ function renderParticipantsList() {
   var holder = $('participants-list');
   if (!holder) return;
 
-  // Ключи, которые администратор сгенерировал, но которыми ещё никто
-  // не воспользовался (claimed === false) — это ещё не люди, поэтому
-  // они не считаются ни "активными", ни участниками вообще: у них
-  // своя отдельная вкладка ниже.
-  // Отозванные ключи не показываем нигде: для администратора этих
-  // людей больше нет, запись живёт только ради самого отказа.
-  var visible = activeParticipants(participants);
-  var unclaimedKeys = visible.filter(function(p) { return p.claimed === false; });
-  var realParticipants = visible.filter(function(p) { return p.claimed !== false; });
+  // Удалённые не показываются нигде: запись живёт только ради отказа.
+  var realParticipants = activeParticipants(participants);
+  if (participantsFilter !== 'blocked') participantsFilter = 'all';
 
-  var total = realParticipants.length;
   var blockedCount = realParticipants.filter(function(p) { return p.blocked; }).length;
   var filterRow = $('participants-filter-row');
   if (filterRow) {
     filterRow.innerHTML =
-      '<button class="btn btn-sm ' + (participantsFilter === 'all' ? 'btn-primary' : 'btn-ghost') + '" onclick="setParticipantsFilter(\'all\')">Все (' + (total - blockedCount) + ')</button>' +
-      '<button class="btn btn-sm ' + (participantsFilter === 'active' ? 'btn-primary' : 'btn-ghost') + '" onclick="setParticipantsFilter(\'active\')">Активные (' + (total - blockedCount) + ')</button>' +
-      '<button class="btn btn-sm ' + (participantsFilter === 'blocked' ? 'btn-primary' : 'btn-ghost') + '" onclick="setParticipantsFilter(\'blocked\')">🚫 Заблокированные (' + blockedCount + ')</button>' +
-      '<button class="btn btn-sm ' + (participantsFilter === 'keys' ? 'btn-primary' : 'btn-ghost') + '" onclick="setParticipantsFilter(\'keys\')">🔑 Неиспользованные ключи (' + unclaimedKeys.length + ')</button>';
+      '<button class="btn btn-sm ' + (participantsFilter === 'all' ? 'btn-primary' : 'btn-ghost') + '" onclick="setParticipantsFilter(\'all\')">Активные (' + (realParticipants.length - blockedCount) + ')</button>' +
+      '<button class="btn btn-sm ' + (participantsFilter === 'blocked' ? 'btn-primary' : 'btn-ghost') + '" onclick="setParticipantsFilter(\'blocked\')">🚫 Заблокированные (' + blockedCount + ')</button>';
   }
 
-  if (participantsFilter === 'keys') {
-    if (!unclaimedKeys.length) {
-      holder.innerHTML = '<p class="admin-panel-hint">Нет сгенерированных, но ещё не использованных ключей.</p>';
-      return;
-    }
-    holder.innerHTML = unclaimedKeys.map(function(p) {
-      var dateStr = p.addedAt ? new Date(p.addedAt).toLocaleDateString('ru-RU') : '';
-      // Роли, выданные ключу заранее (см. generateInviteKey) — человек
-      // получит их сразу при первом входе, без отдельного действия админа.
-      var keyRoles = getParticipantRoles(p);
-      var rolesHtml = keyRoles.length
-        ? '<br>' + keyRoles.map(function(r) { return '<span class="role-badge">' + esc(roleLabel(r)) + '</span>'; }).join('')
-        : '<br><span class="role-badge" style="opacity:.6">без ролей — только «Категории»</span>';
-      /* У ключей нового вида сам ключ нигде не хранится — показываем
-         пометку вместо него. У старых записей ключ пока виден: их
-         переведёт кнопка «Скрыть ключи» в админ-панели. */
-      var hidden = !!p.keyHash;
-      return '<div class="participant-item">' +
-        '<div style="min-width:0">' +
-          '<strong>🔑 ' + (hidden ? 'Ключ выдан' : esc(p.id)) + '</strong>' +
-          '<br><span style="font-size:12px;color:var(--text-muted)">ещё не использован' + (dateStr ? ' · создан ' + dateStr : '') +
-            (hidden ? ' · сам ключ не хранится' : '') + '</span>' +
-          // Для какого заведения выдан ключ — у неиспользованного это
-          // единственный способ понять, кому он предназначался: ролей
-          // может не быть вовсе.
-          ((getVenues().length > 1 && venueById(participantVenueId(p)))
-            ? '<br><span class="role-badge venue-badge">' + esc(venueLabel(participantVenueId(p))) + '</span>'
-            : '') +
-          rolesHtml +
-        '</div>' +
-        '<div style="display:flex;gap:6px;min-width:0;flex-wrap:wrap">' +
-          '<button class="btn btn-primary btn-sm" onclick="editParticipantRoles(\'' + escAttr(p.id) + '\')" title="Что откроется человеку сразу после входа по этому ключу">🎭 Роли</button>' +
-          (hidden
-            ? ''  // копировать нечего: ключ известен только тому, кто его создал
-            : '<button class="btn btn-ghost btn-sm" onclick="copyTextToClipboard(\'' + escAttr(p.id) + '\', \'📋 Ключ скопирован\')" title="Скопировать ключ, чтобы отправить человеку">📋 Копировать</button>') +
-          '<button class="btn btn-ghost btn-sm" onclick="removeParticipant(\'' + escAttr(p.id) + '\')" title="Удалить неиспользованный ключ">✕</button>' +
-        '</div>' +
-      '</div>';
-    }).join('');
-    return;
-  }
+  // Разработчик, вошедший только GitHub-ключом, не может читать список
+  // зарегистрированных из Firebase — подсказываем, что нужно.
+  var authNote = (!getMyUid() && isDeveloper())
+    ? '<p class="admin-panel-hint" style="color:var(--warning)">Новые регистрации подтягиваются из Firebase только при входе в учётную запись. ' +
+      '<span class="footer-link" onclick="signOutAccountNow()">Войти логином и паролем</span> — вход по GitHub-ключу после этого можно включить снова.</p>'
+    : '';
 
   if (!realParticipants.length) {
-    holder.innerHTML = '<p class="admin-panel-hint">Пока никого нет — список появится, когда кто-то введёт выданный вами ключ.</p>';
+    holder.innerHTML = authNote + '<p class="admin-panel-hint">Пока никого нет — человек появится здесь сам, как только зарегистрируется на сайте.</p>';
     return;
   }
 
   var shown = realParticipants.filter(function(p) {
-    if (participantsFilter === 'blocked') return !!p.blocked;
-    return !p.blocked; // и «Все», и «Активные» показывают только незаблокированных — заблокированные видны исключительно во вкладке «Заблокированные»
+    return participantsFilter === 'blocked' ? !!p.blocked : !p.blocked;
   });
 
   if (!shown.length) {
-    holder.innerHTML = '<p class="admin-panel-hint">' + (participantsFilter === 'blocked' ? 'Заблокированных пока нет.' : 'Никого не найдено.') + '</p>';
+    holder.innerHTML = authNote + '<p class="admin-panel-hint">' + (participantsFilter === 'blocked' ? 'Заблокированных пока нет.' : 'Никого не найдено.') + '</p>';
     return;
   }
 
-  var presenceAvailable = (typeof firebase !== 'undefined');
-  holder.innerHTML = participantGroupsHtml(shown, presenceAvailable);
+  var presenceAvailable = (typeof firebase !== 'undefined') && !!getMyUid();
+  holder.innerHTML = authNote + participantGroupsHtml(shown, presenceAvailable);
 }
 
 /* ================================================================
@@ -4429,50 +3942,66 @@ async function editAdminRolePermissions() {
   }
 }
 
-/* Личные права участника. Окно показывает ИТОГОВЫЙ набор человека, а
-   разница с ролью вычисляется при сохранении: отмеченное сверх роли
-   становится личным разрешением, снятое из роли — личным запретом.
-   Так «расширить» и «ограничить» делаются одним и тем же понятным
-   действием, а не двумя отдельными списками. */
-/* Принудительное переименование участника.
-   Имя человек вписывает сам при первом входе, и там бывает «ккк»,
-   «айфон» или пусто. Для администратора список превращается в набор
-   загадок, поэтому имя можно поправить — оно и так нужно только ему.
-   Устройство после этого имя не перезапишет: с него оно берётся лишь
-   при первой активации ключа (см. requireAccessKey). */
+/* Данные участника: имя, телефон, Telegram. Человек вписывает их сам
+   при регистрации, администратор может поправить. Логин и пароль здесь
+   не меняются — они принадлежат самой учётной записи. */
 async function renameParticipant(id) {
   if (!can('participant.roles')) { denyToast('participant.roles'); return; }
   var p = participants.filter(function(x) { return x.id === id; })[0];
   if (!p) { showToast('⚠️ Участник не найден'); return; }
 
-  var was = p.name || '';
-  var name = await showModal({
-    title: '✏️ Имя участника',
-    message: was
-      ? 'Как этот человек будет называться в списке. Он сам своё имя не увидит и менять его не сможет.'
-      : 'Человек ещё не вписал имя. Укажите, как его называть в списке.',
-    withInput: true,
-    inputValue: was,
-    placeholder: 'Имя и фамилия',
-    requireInput: true,
-    minInputLength: 2,
+  var tg = p.telegram || null;
+  var res = await showModal({
+    title: '✏️ Данные участника',
+    message: (p.login ? 'Логин: ' + p.login + '. ' : '') + 'Логин и пароль меняет только сам человек.',
+    withFields: [
+      { key: 'name', label: 'Имя и фамилия', value: p.name || '', required: true, minLength: 2 },
+      { key: 'phone', label: 'Телефон', value: p.phone || '', inputType: 'tel', placeholder: '+380 67 123 45 67' },
+      { key: 'telegram', label: 'Telegram (@username)', value: tg && tg.username ? '@' + tg.username : '', placeholder: '@username',
+        hint: (tg && tg.id && !tg.username) ? 'Привязан через Telegram (id ' + tg.id + '), без @username' : '' }
+    ],
     okText: '💾 Сохранить'
   });
-  if (name === null) return;
+  if (!res) return;
 
-  name = name.trim().replace(/\s+/g, ' ');
-  if (name === was) return;
+  var name = String(res.name || '').trim().replace(/\s+/g, ' ');
+  if (name.length < 2) { showToast('⚠️ Укажите имя'); return; }
+  var phone = String(res.phone || '').trim();
+  if (phone) {
+    var pc = validateParticipantPhone(phone);
+    if (!pc.ok) { showToast(pc.reason); return; }
+    phone = pc.value;
+  }
+  var tgUser = normalizeTelegramUsername(res.telegram);
+  if (tgUser && !validTelegramUsername(tgUser)) { showToast('⚠️ Telegram @username — латиница, цифры и подчёркивание, от 5 символов'); return; }
+
+  var changes = [];
+  if (name !== (p.name || '')) changes.push('имя: ' + (p.name || '—') + ' → ' + name);
+  if (phone !== (p.phone || '')) changes.push('телефон');
+  var oldTg = (tg && tg.username) || '';
+  var newTg = p.telegram;
+  if (tgUser !== oldTg) {
+    if (tgUser) newTg = Object.assign({}, tg || {}, { username: tgUser, via: (tg && tg.id) ? tg.via : 'admin' });
+    else newTg = (tg && tg.id) ? Object.assign({}, tg, { username: '' }) : null;
+    changes.push('Telegram');
+  }
+  if (!changes.length) return;
 
   p.name = name;
+  p.phone = phone;
+  p.telegram = newTg || null;
   saveParticipantsLocal();
   renderParticipantsList();
   showToast('⏳ Сохраняю...');
   var ok = await syncParticipantsToGithub();
   if (!ok) return;
-  logActivity('переименовал участника', 'Участники', (was || 'без имени') + ' → ' + name);
-  showToast('✅ Теперь это «' + name + '»');
+  logActivity('изменил данные участника', 'Участники', name + ': ' + changes.join(', '));
+  showToast('✅ Данные сохранены');
 }
 
+/* Личные права участника. Окно показывает ИТОГОВЫЙ набор человека, а
+   разница с ролью вычисляется при сохранении: отмеченное сверх роли
+   становится личным разрешением, снятое из роли — личным запретом. */
 async function editParticipantPermissions(id) {
   if (!isDeveloper()) { showToast('🔒 Личные права настраивает только разработчик (вход по GitHub-ключу)'); return; }
   var p = participants.filter(function(x) { return x.id === id; })[0];
@@ -4485,7 +4014,7 @@ async function editParticipantPermissions(id) {
   else if (getParticipantRoles(p).some(function(r) { return r === 'admin' || r.indexOf('admin:') === 0; })) base = adminRolePermissions();
   else base = [];
   var before = participantPermissions(p);
-  var who = p.name || ('ключ ' + p.id);
+  var who = p.name || p.login || p.id;
 
   var picked = await showModal({
     title: '🛡 Права — ' + who,
@@ -4556,7 +4085,9 @@ function loadParticipantGroupsState() {
 function isParticipantGroupOpen(key) {
   var state = loadParticipantGroupsState();
   if (Object.prototype.hasOwnProperty.call(state, key)) return !!state[key];
-  return key === 'venue:' + currentVenueId();
+  // «Без ролей» раскрыта всегда: туда попадают только что
+  // зарегистрированные, и им первым делом нужно выдать роли.
+  return key === 'venue:' + currentVenueId() || key === 'no-venue';
 }
 
 function toggleParticipantGroup(key) {
@@ -4664,16 +4195,21 @@ function participantItemHtml(p, presenceAvailable) {
     var rolesHtml = myRoles.length
       ? '<br>' + myRoles.map(function(r) { return '<span class="role-badge">' + esc(roleLabel(r)) + '</span>'; }).join('')
       : '';
-    // Телефон для связи — сразу под именем, ссылкой для звонка.
+    // Телефон и Telegram для связи — сразу под именем, ссылками.
+    var contactBits = [];
     if (p.phone) {
-      rolesHtml = '<br><a class="request-phone" href="tel:' + escAttr(String(p.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(p.phone) + '</a>' + rolesHtml;
+      contactBits.push('<a class="request-phone" href="tel:' + escAttr(String(p.phone).replace(/[^\d+]/g, '')) + '">📞 ' + esc(p.phone) + '</a>');
     }
+    if (p.telegram && telegramLinkUrl(p.telegram)) {
+      contactBits.push('<a class="request-phone" href="' + escAttr(telegramLinkUrl(p.telegram)) + '" target="_blank" rel="noopener">✈️ ' + esc(telegramDisplay(p.telegram)) + '</a>');
+    } else {
+      contactBits.push('<span style="font-size:12px;color:var(--text-faint)">Telegram не привязан</span>');
+    }
+    rolesHtml = '<br>' + contactBits.join(' · ') + rolesHtml;
 
-    // Для какого заведения выдан ключ. Важно именно у неиспользованных
-    // ключей: ролей там может не быть вовсе, и иначе непонятно, кому
-    // этот ключ вообще предназначался.
-    var keyVenue = participantVenueId(p);
-    if (getVenues().length > 1 && venueById(keyVenue)) {
+    // Заведение показываем, только если оно явно указано в записи.
+    var keyVenue = p.venue || '';
+    if (getVenues().length > 1 && keyVenue && venueById(keyVenue)) {
       rolesHtml = '<br><span class="role-badge venue-badge">' + esc(venueLabel(keyVenue)) + '</span>' +
         (rolesHtml ? rolesHtml.replace('<br>', '') : '');
     }
@@ -4691,11 +4227,14 @@ function participantItemHtml(p, presenceAvailable) {
         (ov.allow.length ? ' +' + ov.allow.length : '') +
         (ov.deny.length ? ' −' + ov.deny.length : '') + '</span>';
     }
+    // Сам зарегистрировался за последние 3 дня — помечаем, чтобы
+    // администратор сразу видел новичков и проверил их цех.
+    if (p.selfRegistered && p.addedAt && (Date.now() - p.addedAt) < 3 * 24 * 3600 * 1000) {
+      rolesHtml += (rolesHtml ? '' : '<br>') + '<span class="role-badge new-badge" title="Зарегистрировался сам и выбрал цех">🆕 новый</span>';
+    }
     var itemClass = 'participant-item' + (isRoleAdmin ? ' is-admin' : '') + (isRolePurchase && !isRoleAdmin ? ' is-purchase' : '') + (p.blocked ? ' is-blocked' : '');
-    // Статус "онлайн" берём из того же источника, что и вкладка "Онлайн" —
-    // Firebase presence (см. subscribeOnlineUsers): её id совпадает с id
-    // участника (см. requireAccessKey — после входа id устройства = ключ).
-    // Поэтому статус здесь и там всегда согласован, это одни и те же данные.
+    // Статус «онлайн» — из Firebase presence: её id — uid учётной записи,
+    // тот же, что и id участника.
     var presenceEntry = onlineUsers[p.id];
     var isLive = presenceAvailable && isOnlineLive(presenceEntry);
     var statusHtml = '';
@@ -4706,14 +4245,14 @@ function participantItemHtml(p, presenceAvailable) {
     }
     return '<div class="' + itemClass + '">' +
       '<div style="min-width:0">' +
-        '<strong>' + esc(p.name) + '</strong>' +
+        '<strong>' + esc(p.name || p.login || 'Без имени') + '</strong>' +
         (p.blocked ? ' <span style="color:var(--accent);font-size:12px">· заблокирован</span>' : '') +
         rolesHtml +
         (statusHtml ? '<br>' + statusHtml : '') +
-        '<br><span style="font-size:12px;color:var(--text-muted)">' + esc(p.id) + (p.fingerprint ? ' · отпечаток есть' : ' · без отпечатка (старая запись)') + (dateStr ? ' · добавлен ' + dateStr : '') + '</span>' +
+        '<br><span style="font-size:12px;color:var(--text-muted)">' + (p.login ? '👤 ' + esc(p.login) : 'старая запись без логина') + (dateStr ? ' · зарегистрирован ' + dateStr : '') + '</span>' +
       '</div>' +
       '<div style="display:flex;gap:6px;min-width:0;flex-wrap:wrap">' +
-        '<button class="btn btn-ghost btn-sm" onclick="renameParticipant(\'' + escAttr(p.id) + '\')" title="Изменить имя в списке">✏️ Имя</button>' +
+        '<button class="btn btn-ghost btn-sm" onclick="renameParticipant(\'' + escAttr(p.id) + '\')" title="Изменить имя, телефон, Telegram">✏️ Данные</button>' +
         '<button class="btn btn-primary btn-sm" onclick="editParticipantRoles(\'' + escAttr(p.id) + '\')" title="Выдать или снять роли — можно отметить сразу несколько">🎭 Роли</button>' +
         // Личные права — поверх роли. Кнопка только у разработчика: он
         // один решает, кому расширить или урезать возможности.
@@ -4744,14 +4283,11 @@ async function editParticipantRoles(id) {
 
   var devMode = isDeveloper();
   var before = getParticipantRoles(p);
-  // У ещё не использованного ключа имени нет — показываем сам ключ.
-  var who = p.name || ('ключ ' + p.id);
+  var who = p.name || p.login || p.id;
 
   var picked = await showModal({
     title: '🎭 Роли — ' + who,
-    message: p.claimed === false
-      ? 'Отметьте, что откроется человеку сразу после того, как он войдёт по этому ключу. Без ролей ему будет доступна только вкладка «Категории».'
-      : 'Отметьте все роли, которые должны быть у этого человека. Роль вкладки открывает доступ именно к ней: без неё вкладка у человека просто не отображается.',
+    message: 'Отметьте все роли, которые должны быть у этого человека. Роль вкладки открывает доступ именно к ней: без неё вкладка у человека просто не отображается.',
     withChecklist: allRoleDefs().map(function(d) {
       var lockedAdmin = (!devMode && (d.id === SUPERADMIN_ROLE || d.id === 'admin' || d.id.indexOf('admin:') === 0));
       return {
@@ -4865,181 +4401,6 @@ async function prepareAdminHandoffMessage(p) {
   copyTextToClipboard(message, '📋 Сообщение с ключом скопировано — отправьте его лично, например в Telegram');
 }
 
-/* Создаёт новый ключ доступа и сохраняет его в списке участников как
-   "не использованный" (claimed:false, без имени) — администратор
-   передаёт этот ключ человеку любым способом, а тот вводит его сам
-   при первом заходе (см. requireAccessKey), после чего ключ
-   привязывается к нему автоматически. */
-/* Перевод уже выданных ключей на отпечатки.
-   Действие необратимое: после него сами ключи из файла исчезают, и
-   прочитать их будет негде. Поэтому оно отдельное и с подтверждением,
-   а не выполняется само при загрузке.
-
-   Люди при этом ничего не заметят: на их устройствах ключ сохранён, и
-   вход продолжит работать — запись найдётся по отпечатку. */
-async function migrateKeysToHashes() {
-  if (!can('participant.keys')) { denyToast('participant.keys'); return; }
-  if (!(window.crypto && window.crypto.subtle)) {
-    showToast('⚠️ Браузер не умеет считать отпечатки — откройте сайт по https');
-    return;
-  }
-
-  var plain = participants.filter(function(p) { return !p.keyHash; });
-  if (!plain.length) { showToast('✅ Все ключи уже скрыты — открытых не осталось'); return; }
-
-  var ok = await customConfirm(
-    'Скрыть ' + plain.length + ' ключ(ей) в данных сайта?\n\n' +
-    'Сейчас они лежат в файле как есть: любой, кто знает адрес сайта, может их прочитать и войти. ' +
-    'После перевода в файле останется только отпечаток — войти по нему нельзя.\n\n' +
-    'Люди ничего не заметят: на их устройствах ключ сохранён, вход продолжит работать.\n\n' +
-    'Действие необратимое: прочитать сами ключи потом будет негде, только выпустить новые.',
-    '🔒 Скрыть ключи'
-  );
-  if (!ok) return;
-
-  showToast('⏳ Считаю отпечатки...');
-  for (var i = 0; i < plain.length; i++) {
-    var p = plain[i];
-    var hash = await hashAccessKey(p.id);
-    if (!hash) continue;
-    p.keyHash = hash;
-    // Идентификатор записи тоже меняем — иначе ключ так и остался бы в
-    // файле, просто в другом поле.
-    var oldId = p.id;
-    p.id = 'u' + hash.slice(0, 12);
-    // Своё устройство перепривязываем сразу, чтобы не потерять доступ.
-    try {
-      if (localStorage.getItem(DEVICE_ID_KEY) === oldId) localStorage.setItem(DEVICE_ID_KEY, p.id);
-    } catch (e) {}
-  }
-
-  await computeMyKeyHash();
-  saveParticipantsLocal();
-  renderParticipantsList();
-  var saved = await syncParticipantsToGithub();
-  if (!saved) { showToast('⚠️ Не удалось опубликовать — попробуйте ещё раз'); return; }
-  logActivity('скрыл ключи доступа', 'Участники', 'переведено на отпечатки: ' + plain.length);
-  showToast('🔒 Готово: ключей скрыто — ' + plain.length);
-}
-
-async function generateInviteKey() {
-  if (!can('participant.keys')) { denyToast('participant.keys'); return; }
-
-  // Ключ всегда выдаётся ДЛЯ КОНКРЕТНОГО ЗАВЕДЕНИЯ. Иначе в сети из
-  // нескольких точек непонятно, чей это ключ: роли-то видны, а вот
-  // «кому он вообще предназначался» — нет. А главное, при закрытии
-  // точки надо разом отозвать все её ключи, и без привязки понять,
-  // какие именно, было бы нельзя (см. revokeVenueKeys).
-  var venues = getVenues();
-  var venueId = currentVenueId();
-  if (venues.length > 1) {
-    venueId = await customSelect(
-      'Для какого заведения этот ключ? Роли ниже будут выданы в его границах, а при удалении заведения ключ перестанет действовать.',
-      venues.map(function(v) { return { value: v.id, label: (v.icon ? v.icon + ' ' : '') + v.label }; }),
-      currentVenueId(),
-      '🔑 Новый ключ — заведение'
-    );
-    if (!venueId) return; // отменили выбор
-  }
-  // Список заведений строится из живых точек, поэтому ключ для
-  // удалённого заведения создать нельзя в принципе — его просто нет
-  // среди вариантов. Проверяем ещё раз на случай, если точку успели
-  // удалить в другой вкладке, пока окно было открыто.
-  if (!venueById(venueId)) { showToast('⚠️ Такого заведения больше нет — обновите страницу'); return; }
-
-  var id;
-  do {
-    id = Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-  } while (participants.some(function(p) { return p.id === id; }));
-
-  // Роли выбираются СРАЗУ при создании ключа и хранятся прямо в его
-  // записи. Иначе человек, впервые вошедший по ключу, попадал на сайт
-  // вообще без ролей — то есть без вкладки «Закупка» и без единой
-  // дополнительной вкладки, — и сидел на почти пустом сайте до тех пор,
-  // пока администратор отдельным действием не выдаст ему доступ.
-  // При первом входе (см. requireAccessKey) роли из записи ключа
-  // сохраняются как есть, так что доступ открывается сразу.
-  var roles = await showModal({
-    title: '🔑 Новый ключ — что откроется',
-    message: 'Отметьте, что человек увидит сразу после ввода ключа. Без ролей ему будет доступна только вкладка «Категории». Изменить роли можно в любой момент и потом — кнопкой «🎭 Роли» в списке.',
-    // Роли показываем только те, что относятся к выбранному заведению
-    // (плюс общие) — иначе легко случайно открыть человеку чужую точку.
-    withChecklist: rolesForVenue(venueId).map(function(d) {
-      return { value: d.id, label: d.label, hint: d.hint, checked: false, disabled: false };
-    }),
-    okText: '🔑 Создать ключ'
-  });
-  if (roles === null) return; // отменили — ключ не создаём
-
-  /* Ключ в файл не попадает: храним только его отпечаток, а
-     идентификатором записи служит отдельная случайная строка. По ней
-     человека находят в списке и в разделе «Онлайн», и по ней же
-     отзывают доступ. */
-  var keyHash = await hashAccessKey(id);
-  var recordId = keyHash ? ('u' + keyHash.slice(0, 12)) : id;
-  var record = { id: recordId, keyHash: keyHash, fingerprint: '', name: '', addedAt: Date.now(), blocked: false, claimed: false, venue: venueId };
-  if (!keyHash) {
-    // Браузер без шифрования — редкость, но молча сохранять ключ в
-    // открытом виде нельзя: человек должен знать, что защиты нет.
-    showToast('⚠️ Браузер не умеет считать отпечаток — ключ сохранён по-старому');
-  }
-  setParticipantRoles(record, roles);
-  participants.push(record);
-  participantsFilter = 'keys';
-  renderParticipantsList();
-  showToast('⏳ Сохраняю...');
-  var ok = await syncParticipantsToGithub();
-  if (!ok) return; // при ok===false внутри syncParticipantsToGithub уже показан toast с точной причиной
-
-  logActivity('создал ключ доступа', venueLabel(venueId), roles.length ? roles.map(roleLabel).join(', ') : 'без ролей');
-
-  var rolesLine = roles.length
-    ? 'Сразу после входа ему будет доступно: ' + roles.map(roleLabel).join(', ') + '.'
-    : 'Ролей не выдано — человек увидит только вкладку «Категории».';
-
-  await showModal({
-    title: '🔑 Ключ создан',
-    message: 'Ключ заведения «' + venueLabel(venueId) + '».\n\n⚠️ Ключ показывается ОДИН РАЗ. В списке участников его больше не будет: в файле хранится только отпечаток, чтобы посторонний не мог войти, прочитав данные сайта. Потеряется — выпустите новый.\n\nПередайте его человеку любым способом. При первом заходе он введёт ключ и сразу получит доступ.\n\n' + rolesLine,
-    messageHtml: '<div style="display:flex;justify-content:center;margin:10px 0 4px">' + copyChipHtml('🔑', 'Ключ', id, '📋 Ключ скопирован') + '</div>',
-    withInput: false,
-    hideCancel: true,
-    okText: 'Готово'
-  });
-}
-
-async function addParticipantManually() {
-  if (!can('participant.keys')) { denyToast('participant.keys'); return; }
-  var name = await customPrompt('Как зовут участника?', '', '➕ Добавить участника (1/2)');
-  if (name === null || !name.trim()) return;
-  var pasted = await customPrompt(
-    'Вставьте код устройства. Можно вставить прямо всё сообщение из Telegram целиком — лишний текст уберётся сам:',
-    '', '➕ Добавить участника (2/2)'
-  );
-  if (pasted === null || !pasted.trim()) return;
-
-  // Формат кода: XXXX-XXXX·отпечаток (отпечаток может отсутствовать у старых записей)
-  var combo = pasted.match(/([A-Z0-9]{4}-[A-Z0-9]{4})\s*[·:]\s*([0-9a-f]{4,10})/i);
-  var idOnly = pasted.match(/[A-Z0-9]{4}-[A-Z0-9]{4}/i);
-  if (!combo && !idOnly) {
-    showToast('⚠️ Не нашёл код устройства в этом тексте (формат XXXX-XXXX)');
-    return;
-  }
-  var id = (combo ? combo[1] : idOnly[0]).toUpperCase();
-  var fingerprint = combo ? combo[2].toLowerCase() : '';
-
-  if (participants.some(function(p) { return p.id === id; })) {
-    showToast('⚠️ Участник с таким кодом уже есть в списке');
-    return;
-  }
-
-  participants.push({ id: id, fingerprint: fingerprint, name: name.trim(), addedAt: Date.now(), blocked: false, role: 'viewer' });
-  renderParticipantsList();
-  showToast('⏳ Сохраняю...');
-  var ok = await syncParticipantsToGithub();
-  if (ok) showToast('✅ Участник добавлен');
-  // при ok===false внутри syncParticipantsToGithub уже показан toast с точной причиной — не перезаписываем его
-}
-
 async function toggleParticipantBlock(id) {
   if (!can('participant.block')) { denyToast('participant.block'); return; }
   var p = participants.filter(function(x) { return x.id === id; })[0];
@@ -5068,12 +4429,12 @@ async function toggleParticipantBlock(id) {
 
 async function removeParticipant(id) {
   if (!can('participant.remove')) { denyToast('participant.remove'); return; }
-  var ok = await customConfirm('Удалить эту запись из списка участников?');
-  if (!ok) return;
-  // Помечаем запись отозванной вместо удаления — иначе в тот короткий
-  // промежуток, пока копия на Pages не обновилась, старый ключ ещё
-  // сработал бы (см. комментарий у isRevokedRecord).
   var victim = participants.filter(function(x) { return x.id === id; })[0];
+  var ok = await customConfirm('Удалить «' + ((victim && (victim.name || victim.login)) || 'участника') + '» из списка участников?\n\n' +
+    'Вход для его учётной записи закроется насовсем. Это не то же самое, что блокировка: вернуть запись потом нельзя.', '🗑 Удаление участника');
+  if (!ok) return;
+  // Запись помечается удалённой, а не стирается: иначе она вернулась бы
+  // сама — учётная запись в Firebase никуда не девается.
   if (victim) {
     victim.revoked = true;
     victim.revokedAt = Date.now();
@@ -5090,7 +4451,7 @@ async function removeParticipant(id) {
   // нет — доступ закроется при следующем открытии (фоновая проверка).
   if (saved) {
     await signalDeviceKick(id);
-    logActivity('отозвал ключ доступа', 'Участники', (victim && victim.name) || id);
+    logActivity('удалил участника', 'Участники', (victim && (victim.name || victim.login)) || id);
     showToast('🗑 Удалено — доступ закрыт');
   }
   // при saved===false внутри syncParticipantsToGithub уже показан toast с точной причиной — не перезаписываем его
@@ -5301,7 +4662,7 @@ function viewKindLabel(kind) {
    id   — устойчивый признак для подавления повторов */
 function logView(kind, what, id) {
   var me = getMyParticipantRecord();
-  var whoId = (me && me.id) || (isDeveloper() ? 'developer' : getDeviceId());
+  var whoId = (me && me.id) || getMyUid() || (isDeveloper() ? 'developer' : 'guest');
   var key = whoId + '|' + kind + '|' + (id || what || '');
   var now = Date.now();
   // Возвраты назад-вперёд по одному рецепту — это не десять просмотров,
@@ -5645,11 +5006,7 @@ function phoneForWho(whoId) {
   var p = (participants || []).filter(function(x) { return x.id === whoId; })[0];
   var phone = (p && p.phone) ? String(p.phone).trim() : '';
   if (phone) return phone;
-  // Своё устройство: телефон лежит локально ещё до одобрения заявки.
-  var me = getMyParticipantRecord();
-  if (me && me.id === whoId) {
-    try { return localStorage.getItem(DEVICE_PHONE_KEY) || ''; } catch (e) {}
-  }
+  if (registeredUsers && registeredUsers[whoId] && registeredUsers[whoId].phone) return String(registeredUsers[whoId].phone);
   return '';
 }
 
@@ -6047,7 +5404,6 @@ var PERMISSIONS = [
   { id: 'participant.roles',  group: 'Участники', label: '🎭 Выдавать роли',                hint: 'Кроме роли «Администратор» — её меняет только разработчик' },
   { id: 'participant.block',  group: 'Участники', label: '🚫 Блокировать участников',       hint: 'Закрывать и возвращать доступ' },
   { id: 'participant.remove', group: 'Участники', label: '✕ Удалять участников',            hint: 'Удаление записи насовсем' },
-  { id: 'participant.keys',   group: 'Участники', label: '🔑 Выдавать ключи доступа',       hint: 'Генерация ключей и ручное добавление людей' },
   { id: 'purchase.template',  group: 'Закупка',   label: '📝 Редактировать шаблон закупки', hint: 'Позиции, нормы, единицы, загрузка прайса' },
   { id: 'purchase.structure', group: 'Закупка',   label: '🏭 Управлять цехами и поставщиками', hint: 'Добавление, переименование, удаление, привязка' },
   { id: 'purchase.contacts',  group: 'Закупка',   label: '📇 Менять контакты и ссылки',     hint: 'Телефон, почта, сайт, ссылка для отправки' },
@@ -6251,18 +5607,12 @@ function hasPurchaseAccess(venueId) {
    редактирования рецептов, список участников и т.п.), просто без
    возможности что-либо реально сохранить (сохранение отдельно бьётся
    в GitHub API и там уже отваливается из-за отсутствия/невалидности
-   токена). Дополнительный побочный эффект: пока флаг стоит, человек
-   пропускает ensureParticipantName()/checkParticipantStatus() (они
-   оба сразу выходят при isAdmin()===true), поэтому у него никогда не
-   появляется запись в participants.json — и в списке "Онлайн" его не
-   видно, и заблокировать его как обычного участника нельзя.
+   токена).
 
    Эта функция вызывается один раз при загрузке страницы, ДО того как
    что-либо начинает полагаться на isAdmin(). Если флаг стоит, но
    сохранённого токена нет или GitHub его не подтверждает — флаг
-   снимается, и дальше человек проходит как обычный гость: экран
-   "как вас зовут", ключ доступа, попадает в participants.json и
-   виден/блокируем в списке "Онлайн" как все остальные. Для настоящего
+   снимается, и дальше человек входит как все — логином и паролем. Для настоящего
    администратора (с рабочим токеном) это просто один лишний быстрый
    запрос к GitHub при открытии страницы — доступ не меняется. */
 async function verifyStoredAdminSession() {
@@ -6360,23 +5710,9 @@ function applyAdminUI() {
 async function toggleAdmin() {
   if (isAdmin()) {
     if (isAdminByParticipantRole()) {
-      // Права выданы через список участников (без GitHub-ключа) — по кнопке
-      // "Выход" такой админ должен именно выйти: потерять права И полностью
-      // удалиться из списка участников (а не остаться там простым viewer'ом).
-      // Если понадобится доступ снова — администратор добавит его заново.
-      var okLeave = await customConfirm('Выйти из режима администратора?\n\nВаши права администратора будут сняты, а запись об этом устройстве удалена из списка участников. Чтобы снова получить доступ, администратору нужно будет добавить вас заново.');
-      if (!okLeave) return;
-      var myRecord = getMyParticipantRecord();
-      if (myRecord) {
-        participants = participants.filter(function(x) { return x.id !== myRecord.id; });
-        saveParticipantsLocal();
-      }
-      applyAdminUI();
-      if (currentTab === 'add' || currentTab === 'admin' || currentTab === 'purchase') goToDefaultSection();
-      showToast('⏳ Сохраняю...');
-      var savedLeave = await syncParticipantsToGithub();
-      if (savedLeave) showToast('🔒 Вы вышли — права сняты, запись удалена из списка участников');
-      // при savedLeave===false внутри syncParticipantsToGithub уже показан toast с точной причиной — не перезаписываем его
+      // Права выданы ролью учётной записи — «Выход» значит выйти из неё.
+      // Роли при этом сохраняются: войдя снова, человек получит их обратно.
+      await signOutAccount();
       return;
     }
     var ok = await customConfirm('Выключить режим редактирования на этом устройстве?\n\nGitHub-ключ будет удалён из этого браузера — для следующего входа его нужно будет ввести заново.');
@@ -8024,7 +7360,6 @@ document.addEventListener('click', function(e) {
 
 function renderAdminPanel() {
   restoreAdminGroups();
-  renderAccessRequests();
   renderActivityLog();
   syncActivityFromGithub(); // в фоне: у коллег могли появиться новые записи
   renderAdminPermsSummary();
@@ -8483,6 +7818,8 @@ function purchaseRowsFor(cat) {
   // по умолчанию "кг", тоже подставляется на старых записях.
   purchaseData[cat].forEach(function(r) {
     if (r.reorder === undefined) r.reorder = '';
+    // «Остатки» для передачи — по умолчанию пусто (не 0!), см. purchaseStockValue.
+    if (r.stock === undefined || r.stock === null) r.stock = '';
     // Единицу дозаказа наследуем от позиции: у штучного товара «кг» по
     // умолчанию был просто неверен. Явно выбранная единица не трогается.
     if (!r.reorderUnit) r.reorderUnit = r.unit || 'кг';
@@ -9447,14 +8784,14 @@ async function resetAllPurchaseStock() {
   allCats.forEach(function(cat) {
     purchaseRowsFor(cat).forEach(function(r) {
       totalRows++;
-      if (purchaseRowIsTouched(r)) rowsWithData++;
+      if (purchaseRowIsTouched(r) || purchaseStockValue(r) !== null) rowsWithData++;
     });
   });
   if (!rowsWithData) { showToast('Остатки и дозаказ уже пусты везде — сбрасывать нечего'); return; }
-  var ok = await customConfirm('Полностью обнулить «Остаток» и «Дозаказ» у ВСЕХ позиций во ВСЕХ цехах и у ВСЕХ поставщиков (' + rowsWithData + ' из ' + totalRows + ' позиций)? Названия, единицы измерения и нормы останутся без изменений. Действие нельзя отменить.', '🧹 Сбросить остатки');
+  var ok = await customConfirm('Полностью очистить «Остаток», «📊 Остатки» и «Дозаказ» у ВСЕХ позиций во ВСЕХ цехах и у ВСЕХ поставщиков (' + rowsWithData + ' из ' + totalRows + ' позиций)? Названия, единицы измерения и нормы останутся без изменений. Действие нельзя отменить.', '🧹 Сбросить остатки');
   if (!ok) return;
   allCats.forEach(function(cat) {
-    purchaseRowsFor(cat).forEach(function(r) { r.residual = ''; r.reorder = ''; r.reorderUnit = 'кг'; });
+    purchaseRowsFor(cat).forEach(function(r) { r.residual = ''; r.reorder = ''; r.stock = ''; r.reorderUnit = 'кг'; });
   });
   savePurchaseData();
   renderPurchaseTab();
@@ -9715,6 +9052,72 @@ function purchaseCategoryHasTouchedData(cat) {
   return purchaseRowsFor(cat).some(purchaseRowIsTouched);
 }
 
+/* ================================================================
+   «📊 ОСТАТКИ» — ТЕКУЩИЕ ОСТАТКИ ДЛЯ ПЕРЕДАЧИ
+   ================================================================
+   Отдельное от «Остатка» поле: им не считают закупку, а передают
+   (управляющему, в чат смены), сколько чего сейчас на месте. Поле
+   изначально ПУСТОЕ, и пустое значит «не посчитано» — такая позиция в
+   отчёт не попадает. 0 — это число: «закончилось», и в отчёт он идёт
+   как «0». Хранится, как и «Остаток», только на этом устройстве.
+   ================================================================ */
+function purchaseStockValue(row) {
+  var str = String(row && row.stock != null ? row.stock : '').trim();
+  if (str === '') return null;
+  var n = parseFloat(str.replace(',', '.'));
+  return isFinite(n) ? n : null;
+}
+
+function purchaseStockFieldHtml(catId, row) {
+  var val = (row.stock === undefined || row.stock === null) ? '' : row.stock;
+  return '<label class="purchase-field purchase-field-stock"><span>📊 Остатки</span>' +
+    '<input type="number" inputmode="decimal" step="any" min="0" class="purchase-stock" placeholder="—" value="' + escAttr(val) + '" ' +
+      'title="Сколько сейчас на месте — для передачи. Пусто = не посчитано, 0 = закончилось" ' +
+      'oninput="autosizePurchaseInput(this); updatePurchaseField(\'' + catId + '\',\'' + row.id + '\',\'stock\',this.value)">' +
+  '</label>';
+}
+
+function buildPurchaseStockLines(cat) {
+  return purchaseRowsFor(cat).filter(function(r) {
+    return (r.name || '').trim() && purchaseStockValue(r) !== null;
+  }).map(function(r) {
+    return r.name.trim() + ' — ' + purchaseStockValue(r) + ' ' + (r.unit || '');
+  });
+}
+
+function buildPurchaseStockReportText(cat) {
+  var today = new Date().toLocaleDateString('ru-RU');
+  var lines = buildPurchaseStockLines(cat);
+  var header = '📊 Остатки — ' + purchaseCategoryLabel(cat) + ' (' + today + ')';
+  if (!lines.length) return header + '\n\nОстатки не вписаны.';
+  return header + '\n\n' + lines.join('\n');
+}
+
+function copyPurchaseStock(cat) {
+  cat = cat || currentPurchaseCategory;
+  if (!buildPurchaseStockLines(cat).length) { showToast('📊 Впишите остатки хотя бы у одной позиции'); return; }
+  copyTextToClipboard(buildPurchaseStockReportText(cat), '📊 Остатки скопированы в буфер обмена');
+}
+
+function buildAllPurchaseStockReportText() {
+  var today = new Date().toLocaleDateString('ru-RU');
+  var cats = purchaseCategoriesForWorkshop(currentPurchaseCategory);
+  var sections = cats.map(function(c) {
+    var lines = buildPurchaseStockLines(c.id);
+    if (!lines.length) return null;
+    return (c.icon || '📦') + ' ' + c.label + ':\n' + lines.join('\n');
+  }).filter(function(x) { return x; });
+  var header = '📊 Остатки — ' + purchaseCategoryLabel(currentPurchaseCategory) + ' и его поставщики (' + today + ')';
+  if (!sections.length) return header + '\n\nОстатки не вписаны.';
+  return header + '\n\n' + sections.join('\n\n');
+}
+
+function copyAllPurchaseStock() {
+  var any = purchaseCategoriesForWorkshop(currentPurchaseCategory).some(function(c) { return buildPurchaseStockLines(c.id).length; });
+  if (!any) { showToast('📊 Впишите остатки хотя бы у одной позиции'); return; }
+  copyTextToClipboard(buildAllPurchaseStockReportText(), '📊 Остатки по цеху и его поставщикам скопированы');
+}
+
 function purchaseResultDisplay(row) {
   var toBuy = computeToBuy(row);
   if (toBuy === null) return { text: '—', cls: '' };
@@ -9865,6 +9268,7 @@ function renderPurchaseList() {
             '</select>' +
           '</div>' +
         '</label>' +
+        purchaseStockFieldHtml(cat, row) +
       '</div>' +
     '</div>';
   }).join('');
@@ -9935,6 +9339,7 @@ function renderPurchaseCombinedList() {
             '</select>' +
           '</div>' +
         '</label>' +
+        purchaseStockFieldHtml(catId, row) +
       '</div>' +
     '</div>';
   }).join('');
@@ -10093,15 +9498,11 @@ function copyTextToClipboard(text, successMsg) {
 }
 
 /* ================================================================
-   ОТДЕЛЬНОЕ КОПИРОВАНИЕ ИМЕНИ И КОДА ОДНИМ НАЖАТИЕМ
+   КОПИРОВАНИЕ ОДНИМ НАЖАТИЕМ («чипы» .copy-chip)
    ================================================================
-   Везде, где гостю показывают его имя и код устройства (заявка на
-   доступ, экран ожидания одобрения), оба значения выводятся
-   отдельными "чипами": нажатие на имя копирует только имя, нажатие
-   на код — только код. Это удобнее, чем копировать всё сообщение
-   целиком и вручную вырезать нужный кусок.
    Слушатель один на весь документ (делегирование), поэтому работает
-   одинаково и в модальном окне, и на экране ожидания. ================================================================ */
+   одинаково в модальном окне и на любом экране.
+   ================================================================ */
 document.addEventListener('click', function(e) {
   var chip = e.target.closest ? e.target.closest('.copy-chip') : null;
   if (!chip) return;
@@ -10117,15 +9518,6 @@ function copyChipHtml(icon, label, value, copiedMsg) {
     icon + ' ' + esc(String(value)) + ' <span style="opacity:.6;font-size:12px">📋</span></span>';
 }
 
-/* Готовый блок "имя + код" с отдельным копированием каждого — используется
-   и в приглашении отправить заявку в Telegram, и на экране ожидания. */
-function buildNameCodeCopyHtml(name, code) {
-  return '<div style="display:flex;flex-wrap:wrap;justify-content:center;margin:10px 0 4px">' +
-    copyChipHtml('👤', 'Имя', name, '📋 Имя скопировано') +
-    copyChipHtml('🔑', 'Код', code, '📋 Код устройства скопирован') +
-    '</div>' +
-    '<p style="text-align:center;font-size:11px;color:var(--text-muted);margin-top:0">Нажмите на имя или код, чтобы скопировать по отдельности</p>';
-}
 
 function copyPurchaseResult(cat) {
   cat = cat || currentPurchaseCategory;
@@ -11278,6 +10670,7 @@ document.addEventListener('DOMContentLoaded', function() {
   initBackSwipe();
   initStickySearchOffset();
   initSearchScrollJumpGuard();
+  initVoiceSearch();
 });
 
 // Прописывает реальную высоту липкой панели вкладок (.nav-tabs) в
@@ -11373,6 +10766,100 @@ function initSearchScrollJumpGuard() {
   });
 }
 
+/* ================================================================
+   ГОЛОСОВОЙ ВВОД В ПОИСКЕ
+   ================================================================
+   В каждой строке поиска — кнопка 🎤: нажал, сказал «моцарелла», и
+   текст сам встаёт в поле, список фильтруется как при наборе руками.
+   Удобно на кухне, когда руки в муке. Работает через встроенное в
+   браузер распознавание речи (Chrome, Edge, Safari, Android). Где его
+   нет (например Firefox), кнопка просто не показывается.
+   ================================================================ */
+var voiceRecognition = null;
+var voiceActiveInput = null;
+
+function speechRecognitionCtor() {
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
+
+function stopVoiceSearch() {
+  if (voiceRecognition) { try { voiceRecognition.abort(); } catch (e) {} }
+  voiceRecognition = null;
+  document.querySelectorAll('.search-voice.is-listening').forEach(function(b) { b.classList.remove('is-listening'); });
+  voiceActiveInput = null;
+}
+
+function startVoiceSearch(inputId, btn) {
+  var Ctor = speechRecognitionCtor();
+  var input = $(inputId);
+  if (!Ctor || !input) return;
+  if (voiceRecognition && voiceActiveInput === input) { stopVoiceSearch(); return; } // повторное нажатие — стоп
+  stopVoiceSearch();
+
+  var rec = new Ctor();
+  rec.lang = 'ru-RU';
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  rec.continuous = false;
+  voiceRecognition = rec;
+  voiceActiveInput = input;
+  if (btn) btn.classList.add('is-listening');
+
+  rec.onresult = function(ev) {
+    var text = '';
+    for (var i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript;
+    // Распознавание ставит точку в конце фразы — для поиска она лишняя.
+    input.value = text.replace(/[.!?…]+$/, '').trim();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  rec.onerror = function(ev) {
+    var err = ev && ev.error;
+    if (err === 'not-allowed' || err === 'service-not-allowed') showToast('🎤 Нет доступа к микрофону — разрешите его в настройках браузера');
+    else if (err === 'no-speech') showToast('🎤 Ничего не услышал — попробуйте ещё раз');
+    else if (err === 'network') showToast('🎤 Для распознавания речи нужен интернет');
+    else if (err !== 'aborted') showToast('🎤 Не удалось распознать речь');
+  };
+  rec.onend = function() {
+    if (btn) btn.classList.remove('is-listening');
+    if (voiceRecognition === rec) { voiceRecognition = null; voiceActiveInput = null; }
+  };
+  try {
+    rec.start();
+    showToast('🎤 Говорите…');
+  } catch (e) {
+    stopVoiceSearch();
+    showToast('🎤 Микрофон сейчас недоступен');
+  }
+}
+
+function addVoiceButtons(root) {
+  if (!speechRecognitionCtor()) return;
+  (root || document).querySelectorAll('.search-wrap').forEach(function(wrap) {
+    if (wrap.querySelector('.search-voice')) return;
+    var input = wrap.querySelector('input.search-input');
+    if (!input || !input.id) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-voice';
+    btn.title = 'Голосовой поиск';
+    btn.setAttribute('aria-label', 'Голосовой поиск');
+    btn.innerHTML = '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><line x1="12" y1="18" x2="12" y2="21"></line></svg>';
+    btn.onclick = function() { startVoiceSearch(input.id, btn); };
+    wrap.classList.add('has-voice');
+    wrap.appendChild(btn);
+  });
+}
+
+function initVoiceSearch() {
+  if (!speechRecognitionCtor()) return;
+  addVoiceButtons(document);
+  // Строки поиска разделов создаются на лету — следим за появлением новых.
+  var host = $('sections-content');
+  if (host && window.MutationObserver) {
+    new MutationObserver(function() { addVoiceButtons(host); }).observe(host, { childList: true, subtree: true });
+  }
+}
+
 async function initApp() {
   await verifyStoredAdminSession(); // снимает флаг админа, если за ним нет рабочего GitHub-ключа — ДО любых проверок isAdmin()
 
@@ -11381,34 +10868,31 @@ async function initApp() {
   renderSectionNavTabs(); // сразу из локального кэша, не дожидаясь сети — см. syncSiteConfigFromGithub ниже за свежими данными
   renderCategoryChipRows(); // чипы категорий и список «Тип» в форме собираются из настроек, а не зашиты в разметку
 
-  // Отмечаем "я тут" максимально рано — до какой-либо проверки одобрения
-  // или блокировки, чтобы в списке "Онлайн" было видно вообще всех, кто
-  // хотя бы открыл сайт, а не только уже одобренных участников.
-  initFirebasePresence();
-
   var configPromise = syncSiteConfigFromGithub();
 
-  // Если это устройство уже когда-то заблокировали — не тратим его время на
-  // повторный ввод имени и отправку в Telegram, сразу показываем отказ.
-  if (!isAdmin()) {
-    await syncParticipantsFromGithub();
-    var already = getMyParticipantRecord();
-    if (already && already.blocked) { showBlockedScreen(); return; }
+  // Вход в учётную запись. Firebase помнит его между заходами, поэтому
+  // экран входа видят только те, кто ещё не входил на этом устройстве
+  // (или вышел). Разработчику, вошедшему GitHub-ключом, учётная запись
+  // не обязательна.
+  await initAuth();
+  if (!getMyUid() && !isDeveloper()) {
+    await configPromise; // от настроек зависит кнопка «Привязать Telegram»
+    await ensureSignedIn();
   }
+  watchAuthChanges();
 
-  await configPromise; // нужен ДО приглашения ввести имя — от него зависит, обязателен ли шаг с Telegram
-  await ensureParticipantName(); // держит экран "Загрузка…" поверх контента, пока гость не пройдёт этот шаг
-  sendPresenceUpdate(); // теперь известно имя гостя — обновляем запись "Онлайн", чтобы оно там тоже появилось
-
-  if (!isAdmin()) {
-    var status = await checkParticipantStatus(); // ещё раз, свежо — вдруг администратор уже успел одобрить, пока шёл диалог выше
-    if (status === 'blocked') { showBlockedScreen(); return; }
-    if (status === 'pending') { showPendingScreen(); return; }
+  if (getMyUid()) {
+    await loadMyProfile();
+    await syncParticipantsFromGithub();
+    var state = accessStateIn(participants);
+    if (state === 'blocked') { showBlockedScreen(); return; }
+    if (state === 'removed') { showRemovedScreen(); return; }
+    initFirebasePresence();
   }
 
   unlockGate();
 
-  showDeviceCodeInFooter();
+  showAccountInFooter();
   startAccessPoll(); // с этого момента доступ переспрашивается каждые 15 секунд
 
   applyAdminUI();
@@ -11416,7 +10900,6 @@ async function initApp() {
   // Если код устарел, перезагружаемся ДО всего остального: смысла
   // поднимать приложение на старом коде нет.
   if (await ensureFreshBuild()) return;
-  await computeMyKeyHash();    // до любых проверок доступа: без отпечатка себя не найти
   loadRecipes();
   loadActivityLocal();
   loadViewsLocal();
