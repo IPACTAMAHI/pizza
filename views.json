@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmx91uzu5ft8tr",
+    "at": 1796392748525,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Ронда"
+  },
+  {
+    "id": "pmx91uxo6mlajb",
+    "at": 1796392745718,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx91sdgu3dxi5",
     "at": 1796392626222,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "what": "Горячий цех",
     "who": "Натали",
     "whoId": "K918-S0EF"
-  },
-  {
-    "id": "pmua3wcv7ecl8l",
-    "at": 1789926290467,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
-  },
-  {
-    "id": "pmua3fm1sp40ie",
-    "at": 1789925509216,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
   }
 ]
