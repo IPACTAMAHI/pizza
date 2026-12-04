@@ -153,7 +153,10 @@
     "roles": [
       "admin"
     ],
-    "role": "admin"
+    "role": "admin",
+    "revoked": true,
+    "revokedAt": 1796389816113,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "3D3F-B959",
