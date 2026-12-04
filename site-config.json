@@ -1,5 +1,5 @@
 {
-  "telegramLoginBot": "Cheker_shkaf_bot",
+  "telegramLoginBotId": "8864395823",
   "customTabs": [
     {
       "id": "pmtbp6cdzl2wfz",
@@ -96,6 +96,7 @@
   "repoOwner": "ipactamahi",
   "repoName": "pizza",
   "repoBranch": "main",
+  "telegramLoginBot": "Cheker_shkaf_bot",
   "adminTelegram": "Vladislav_Who",
   "adminTelegramGroup": "",
   "sections": [
