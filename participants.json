@@ -285,6 +285,9 @@
     "roles": [
       "tab:main"
     ],
-    "role": "viewer"
+    "role": "viewer",
+    "revoked": true,
+    "revokedAt": 1796392683088,
+    "revokedBy": "Разработчик Влад Грабарчук"
   }
 ]
