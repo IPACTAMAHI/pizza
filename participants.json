@@ -9,7 +9,10 @@
     "blockedAt": null,
     "roles": [
       "tab:main"
-    ]
+    ],
+    "revoked": true,
+    "revokedAt": 1796389796414,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "A6B7-E60A",
@@ -97,18 +100,6 @@
     "claimedAt": 1788081640183
   },
   {
-    "id": "9914-4FF4",
-    "fingerprint": "",
-    "name": "тестер",
-    "addedAt": 1788468243516,
-    "blocked": true,
-    "role": "viewer",
-    "claimed": true,
-    "revoked": true,
-    "revokedAt": 1788986507931,
-    "revokedBy": "Разработчик"
-  },
-  {
     "id": "2196-1L4G",
     "fingerprint": "",
     "name": "а х",
@@ -121,100 +112,6 @@
     ],
     "role": "viewer",
     "claimedAt": 1788896260700
-  },
-  {
-    "id": "O87W-ABWW",
-    "fingerprint": "",
-    "name": "",
-    "addedAt": 1788900564056,
-    "blocked": false,
-    "claimed": false,
-    "venue": "venue-main",
-    "roles": [
-      "purchase"
-    ],
-    "role": "purchase",
-    "revoked": true,
-    "revokedAt": 1788986520048,
-    "revokedBy": "Разработчик"
-  },
-  {
-    "id": "EB2E-B81A",
-    "fingerprint": "",
-    "name": "",
-    "addedAt": 1788994122281,
-    "blocked": true,
-    "role": "viewer",
-    "claimed": true,
-    "revoked": true,
-    "revokedAt": 1789159420434,
-    "revokedBy": "Разработчик"
-  },
-  {
-    "id": "0D15-80FB",
-    "fingerprint": "",
-    "name": "N2R6-4GHG",
-    "addedAt": 1788994125329,
-    "blocked": true,
-    "role": "viewer",
-    "claimed": true,
-    "revoked": true,
-    "revokedAt": 1789159422691,
-    "revokedBy": "Разработчик"
-  },
-  {
-    "id": "040E-D80C",
-    "fingerprint": "",
-    "name": "павапвап",
-    "phone": "+380990406154",
-    "addedAt": 1789002757768,
-    "blocked": false,
-    "claimed": true,
-    "claimedAt": 1789002757768,
-    "venue": "venue-main",
-    "roles": [
-      "tab:main"
-    ],
-    "role": "viewer",
-    "revoked": true,
-    "revokedAt": 1789002837514,
-    "revokedBy": "Разработчик"
-  },
-  {
-    "id": "3A8A-DAAE",
-    "fingerprint": "",
-    "name": "богдан",
-    "phone": "0661324230",
-    "addedAt": 1789139875116,
-    "blocked": false,
-    "claimed": true,
-    "claimedAt": 1789139875116,
-    "venue": "venue-main",
-    "roles": [
-      "tab:main"
-    ],
-    "role": "viewer",
-    "revoked": true,
-    "revokedAt": 1789157250141,
-    "revokedBy": "Разработчик"
-  },
-  {
-    "id": "D33B-CA0C",
-    "fingerprint": "",
-    "name": "123",
-    "phone": "",
-    "addedAt": 1789157381822,
-    "blocked": false,
-    "claimed": true,
-    "claimedAt": 1789157381822,
-    "venue": "venue-main",
-    "roles": [
-      "tab:main"
-    ],
-    "role": "viewer",
-    "revoked": true,
-    "revokedAt": 1789159438272,
-    "revokedBy": "Разработчик"
   },
   {
     "id": "CE40-B939",
