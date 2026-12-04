@@ -135,7 +135,10 @@
     "roles": [
       "admin"
     ],
-    "role": "admin"
+    "role": "admin",
+    "revoked": true,
+    "revokedAt": 1796389814567,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "D32A-99B4",
