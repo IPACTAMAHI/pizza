@@ -59,7 +59,10 @@
       "deny": [
         "recipe.copy"
       ]
-    }
+    },
+    "revoked": true,
+    "revokedAt": 1796389805181,
+    "revokedBy": "Разработчик"
   },
   {
     "id": "WFRI-R2DF",
