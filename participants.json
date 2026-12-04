@@ -247,5 +247,44 @@
     "revoked": true,
     "revokedAt": 1796389830070,
     "revokedBy": "Разработчик"
+  },
+  {
+    "id": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "login": "vladick",
+    "name": "Влад Грабарчук",
+    "phone": "+380990406154",
+    "telegram": {
+      "authDate": 1796392573,
+      "firstName": "Vladislav_Who",
+      "hash": "c604ce149b9f32e04a48f966ca1f53e9facc79cee90ed9c29b90bca78ca4a7f3",
+      "id": "423716285",
+      "lastName": "",
+      "photo": "https://t.me/i/userpic/320/Jyj5NsJteTLKGIFcimzREMZ83ZM7z7ymRQnFrVeIUBE.jpg",
+      "username": "Vladislav_Who",
+      "via": "telegram"
+    },
+    "addedAt": 1796392623099,
+    "blocked": false,
+    "selfRegistered": true,
+    "venue": "venue-main",
+    "roles": [
+      "tab:main"
+    ],
+    "role": "viewer"
+  },
+  {
+    "id": "W2m9n23FR2RMwgypCQ2LKYG1VrW2",
+    "login": "cladick",
+    "name": "Влад Грабарчук",
+    "phone": "+380990406154",
+    "telegram": null,
+    "addedAt": 1796391448704,
+    "blocked": false,
+    "selfRegistered": true,
+    "venue": "venue-main",
+    "roles": [
+      "tab:main"
+    ],
+    "role": "viewer"
   }
 ]
