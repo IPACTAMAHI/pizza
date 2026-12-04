@@ -52,7 +52,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,800;1,9..144,600&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261204g">
+<link rel="stylesheet" href="styles.css?v=20261204h">
 </head>
 <body>
 
@@ -439,11 +439,14 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
     </div>
   </div>
 
-  <div class="admin-panel-card" data-perm="participant.block">
-    <div class="admin-panel-row">
+  <!-- Свёрнут по умолчанию: список длинный, а нужен не каждый раз. -->
+  <div class="admin-panel-card" data-perm="participant.block" id="online-card">
+    <button type="button" class="admin-panel-row admin-panel-toggle" onclick="toggleOnlineCard()" aria-expanded="false">
       <span>🟢 Онлайн — все посетители сайта</span>
-      <span id="online-count-badge" style="color:var(--text-muted);font-size:12px"></span>
-    </div>
+      <span class="admin-panel-toggle-count" id="online-count-badge"></span>
+      <span class="admin-panel-toggle-caret">▾</span>
+    </button>
+    <div class="admin-panel-collapsible" id="online-body">
     <p class="admin-panel-hint">
       Все, кто входил на сайт под своей учётной записью. Зелёная точка — человек на сайте прямо сейчас.
       «🚫 Блок» закрывает доступ его учётной записи. «✕ Выйти» выкидывает человека на экран входа прямо
@@ -451,6 +454,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
     </p>
     <div id="online-filter-row" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px"></div>
     <div id="online-list" style="margin-top:10px"></div>
+    </div>
   </div>
 
   <!-- Журнал действий. Виден всем, у кого открыта админ-панель:
@@ -796,7 +800,7 @@ html.gate-locked body > *:not(#access-gate-overlay):not(.modal-overlay):not(#toa
      секунду покажется светлый экран. */
   try { document.documentElement.setAttribute('data-theme', localStorage.getItem('r20_theme') || 'light'); } catch (e) {}
 </script>
-<script src="app.js?v=20261204g"></script>
+<script src="app.js?v=20261204h"></script>
 
 
 

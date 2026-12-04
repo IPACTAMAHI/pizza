@@ -1657,7 +1657,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261204g';
+const APP_VERSION = '20261204h';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -1996,7 +1996,58 @@ function hasSiteAccess(participant) {
   return !(participant && participant.blocked);
 }
 
+/* Свернуть/развернуть карточку «Онлайн». Состояние помнится на
+   устройстве; по умолчанию свёрнута. */
+function toggleOnlineCard() {
+  var card = $('online-card');
+  if (!card) return;
+  var open = !card.classList.contains('open');
+  card.classList.toggle('open', open);
+  var btn = card.querySelector('.admin-panel-toggle');
+  if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  try { localStorage.setItem('r20_online_open', open ? '1' : '0'); } catch (e) {}
+  if (open) renderOnlineUsersList();
+}
+
+function restoreOnlineCardState() {
+  var card = $('online-card');
+  if (!card || card.dataset.restored) return;
+  card.dataset.restored = '1';
+  var wasOpen = false;
+  try { wasOpen = localStorage.getItem('r20_online_open') === '1'; } catch (e) {}
+  card.classList.toggle('open', wasOpen);
+  var btn = card.querySelector('.admin-panel-toggle');
+  if (btn) btn.setAttribute('aria-expanded', wasOpen ? 'true' : 'false');
+}
+
+/* Записи «Онлайн», оставшиеся от старой системы входа: их id — коды
+   устройств, а не учётные записи. Среди них бывает и мусор, вписанный
+   в поле имени (однажды туда попал даже GitHub-ключ). */
+function legacyPresenceIds() {
+  return Object.keys(onlineUsers).filter(function(id) {
+    if (registeredUsers && registeredUsers[id]) return false;
+    var e = onlineUsers[id] || {};
+    return !e.login; // новые записи всегда несут логин
+  });
+}
+
+async function cleanupLegacyPresence() {
+  if (!can('participant.block')) { denyToast('participant.block'); return; }
+  var ids = legacyPresenceIds();
+  if (!ids.length) { showToast('Старых записей нет'); return; }
+  var ok = await customConfirm('Удалить из «Онлайн» старые записи (' + ids.length + ')?\n\nЭто записи от прежнего входа по коду устройства — у них нет учётной записи. На доступ людей это не влияет.', '🧹 Старые записи');
+  if (!ok) return;
+  var failed = 0;
+  for (var i = 0; i < ids.length; i++) {
+    try { await firebase.database().ref('presence/' + ids[i]).remove(); delete onlineUsers[ids[i]]; }
+    catch (e) { failed++; }
+  }
+  renderOnlineUsersList();
+  showToast(failed ? '⚠️ Удалено ' + (ids.length - failed) + ' из ' + ids.length : '✅ Старые записи удалены');
+}
+
 function renderOnlineUsersList() {
+  restoreOnlineCardState();
   var holder = $('online-list');
   var filterRow = $('online-filter-row');
   var badge = $('online-count-badge');
@@ -2020,12 +2071,13 @@ function renderOnlineUsersList() {
   entries.sort(function(a, b) { return b.lastSeen - a.lastSeen; });
 
   var liveCount = entries.filter(function(x) { return x.live; }).length;
-  if (badge) badge.textContent = entries.length ? (liveCount + ' сейчас · ' + entries.length + ' всего') : '';
+  if (badge) badge.textContent = entries.length ? (liveCount + ' сейчас · ' + entries.length) : '';
 
   if (filterRow) {
     filterRow.innerHTML =
       '<button class="btn btn-sm ' + (onlineUsersFilter === 'all' ? 'btn-primary' : 'btn-ghost') + '" onclick="setOnlineUsersFilter(\'all\')">Все (' + entries.length + ')</button>' +
-      '<button class="btn btn-sm ' + (onlineUsersFilter === 'live' ? 'btn-primary' : 'btn-ghost') + '" onclick="setOnlineUsersFilter(\'live\')">🟢 Сейчас на сайте (' + liveCount + ')</button>';
+      '<button class="btn btn-sm ' + (onlineUsersFilter === 'live' ? 'btn-primary' : 'btn-ghost') + '" onclick="setOnlineUsersFilter(\'live\')">🟢 Сейчас на сайте (' + liveCount + ')</button>' +
+      (legacyPresenceIds().length ? '<button class="btn btn-sm btn-ghost" onclick="cleanupLegacyPresence()" title="Удалить записи от старого входа по коду устройства">🧹 Старые записи (' + legacyPresenceIds().length + ')</button>' : '');
   }
 
   var shown = entries.filter(function(x) {
