@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmx8zothwfe5iy",
+    "at": 1796389101140,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "purchase",
+    "what": "вкладка закупки"
+  },
+  {
+    "id": "pmx8zorstmnyfq",
+    "at": 1796389098941,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx8zd5l7ayqx7",
     "at": 1796388556939,
     "who": "Разработчик",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmu6rw9801nmj5",
-    "at": 1789724731824,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "at": 1789671596956,
-    "id": "pmu5w9e3g9tfyw",
-    "kind": "purchase",
-    "venue": "🏠 Route 20",
-    "what": "вкладка закупки",
-    "who": "Натали",
-    "whoId": "K918-S0EF"
   }
 ]
