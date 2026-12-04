@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmx8yxps7eku5f",
+    "at": 1796387836615,
+    "who": "Разработчик",
+    "whoId": "developer",
+    "venue": "🏠 Route 20",
+    "kind": "purchase",
+    "what": "вкладка закупки"
+  },
+  {
     "id": "pmx8yxi4dhbtg0",
     "at": 1796387826685,
     "who": "Разработчик",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmu3wbmrjvl01i",
-    "at": 1789550769151,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
   }
 ]
