@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmx922f7k06g70",
+    "at": 1796393095040,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmx91uzu5ft8tr",
     "at": 1796392748525,
     "who": "Разработчик Влад Грабарчук",
@@ -3587,15 +3596,6 @@
     "kind": "purchase",
     "venue": "🏠 Route 20",
     "what": "вкладка закупки",
-    "who": "Натали",
-    "whoId": "K918-S0EF"
-  },
-  {
-    "at": 1789927078190,
-    "id": "pmua4d8oef6r7l",
-    "kind": "section",
-    "venue": "🏠 Route 20",
-    "what": "Горячий цех",
     "who": "Натали",
     "whoId": "K918-S0EF"
   }
