@@ -1,6 +1,5 @@
 {
-  "adminTelegram": "Vladislav_Who",
-  "adminTelegramGroup": "",
+  "telegramLoginBot": "Cheker_shkaf_bot",
   "customTabs": [
     {
       "id": "pmtbp6cdzl2wfz",
@@ -94,9 +93,11 @@
       "updatedBy": "Разработчик"
     }
   ],
-  "repoOwner": "IPACTAMAHI",
+  "repoOwner": "ipactamahi",
   "repoName": "pizza",
   "repoBranch": "main",
+  "adminTelegram": "Vladislav_Who",
+  "adminTelegramGroup": "",
   "sections": [
     {
       "id": "main",
