@@ -2529,3 +2529,8 @@
   }
   .send-purchase-stock-note span { color: var(--text-muted); font-size: 12px; }
   .send-purchase-stock-note ul { margin: 4px 0 0 18px; }
+  .account-needed-note {
+    margin: 10px 0; padding: 12px 14px; border-radius: 12px;
+    background: rgba(176,125,43,.1); border: 1px solid rgba(176,125,43,.35);
+  }
+  .account-needed-note p { margin: 6px 0 10px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }

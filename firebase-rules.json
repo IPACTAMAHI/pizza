@@ -9,7 +9,8 @@
     "presence": {
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid"
+        ".write": "auth != null && (auth.uid === $uid || !newData.exists())",
+        ".validate": "newData.hasChildren(['lastSeen'])"
       }
     },
     "kicks": {
@@ -20,7 +21,10 @@
     },
     "views": {
       ".read": "auth != null",
-      ".write": "auth != null"
+      "$viewId": {
+        ".write": "auth != null && (!data.exists() || !newData.exists())",
+        ".validate": "newData.hasChildren(['id', 'at', 'kind'])"
+      }
     }
   }
 }

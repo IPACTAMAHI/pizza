@@ -1069,7 +1069,9 @@ function authScreenHtml() {
             '<p class="auth-switch">Уже есть учётная запись? <button type="button" class="auth-link" onclick="switchAuthTab(\'login\')">Войти</button></p>' +
           '</form>') +
 
-      '<div class="auth-dev"><button type="button" class="auth-link auth-muted" onclick="authDeveloperLogin()">🔑 Я разработчик (владелец) — войти</button></div>' +
+      (isDeveloper() && !document.documentElement.classList.contains('gate-locked')
+        ? '<div class="auth-dev"><button type="button" class="auth-link auth-muted" onclick="closeAuthScreen()">✕ Закрыть — остаться только с GitHub-ключом</button></div>'
+        : '<div class="auth-dev"><button type="button" class="auth-link auth-muted" onclick="authDeveloperLogin()">🔑 Я разработчик (владелец) — войти</button></div>') +
     '</div>' +
   '</div>';
 }
@@ -1116,6 +1118,22 @@ function showAuthScreen() {
   applyTelegramReturn();
   var first = $('auth-login');
   if (first && window.innerWidth > 700) setTimeout(function() { first.focus(); }, 60);
+}
+
+/* Вход в учётную запись поверх уже открытого сайта — для владельца,
+   который зашёл GitHub-ключом. Без учётной записи правила базы не дают
+   читать список зарегистрированных, и новые люди не появлялись бы в
+   «Участниках». После входа страница перезагружается: ключ разработчика
+   при этом остаётся, вход по нему не теряется. */
+function promptAccountLogin() {
+  authResolve = function() { location.reload(); };
+  showAuthScreen();
+}
+
+function closeAuthScreen() {
+  authResolve = null;
+  var overlay = $('access-gate-overlay');
+  if (overlay && !document.documentElement.classList.contains('gate-locked')) overlay.remove();
 }
 
 function finishAuth() {
@@ -1225,7 +1243,9 @@ function showAccountInFooter() {
   var el = $('device-code-footer');
   if (!el) return;
   if (!getMyUid()) {
-    el.innerHTML = isDeveloper() ? 'Вход по GitHub-ключу (разработчик)' : '';
+    el.innerHTML = isDeveloper()
+      ? 'Вход по GitHub-ключу (разработчик) · <span class="footer-link" onclick="promptAccountLogin()">войти в учётную запись</span>'
+      : '';
     return;
   }
   var me = getMyParticipantRecord();
@@ -1637,7 +1657,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261204f';
+const APP_VERSION = '20261204g';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -2014,6 +2034,11 @@ function renderOnlineUsersList() {
   });
 
   if (!shown.length) {
+    if (!getMyUid() && isDeveloper()) {
+      holder.innerHTML = '<p class="admin-panel-hint">Список «Онлайн» виден только после входа в учётную запись — ' +
+        '<span class="footer-link" onclick="promptAccountLogin()">войти</span>.</p>';
+      return;
+    }
     holder.innerHTML = '<p class="admin-panel-hint">' + (entries.length ? 'Никого не найдено по этому фильтру.' : 'Пока никто не заходил — список появится, как только кто-то войдёт на сайт.') + '</p>';
     return;
   }
@@ -3965,8 +3990,12 @@ function renderParticipantsList() {
   // Разработчик, вошедший только GitHub-ключом, не может читать список
   // зарегистрированных из Firebase — подсказываем, что нужно.
   var authNote = (!getMyUid() && isDeveloper())
-    ? '<p class="admin-panel-hint" style="color:var(--warning)">Новые регистрации подтягиваются из Firebase только при входе в учётную запись. ' +
-      '<span class="footer-link" onclick="signOutAccountNow()">Войти логином и паролем</span> — вход по GitHub-ключу после этого можно включить снова.</p>'
+    ? '<div class="account-needed-note">' +
+        '<strong>⚠️ Новые регистрации здесь не видны</strong>' +
+        '<p>Вы вошли только GitHub-ключом. Список зарегистрированных хранится в Firebase, и читать его может только тот, кто вошёл в учётную запись. ' +
+        'Войдите своим логином и паролем (или зарегистрируйтесь) — вход по GitHub-ключу при этом сохранится.</p>' +
+        '<button type="button" class="btn btn-primary btn-sm" onclick="promptAccountLogin()">👤 Войти в учётную запись</button>' +
+      '</div>'
     : '';
 
   if (!realParticipants.length) {
