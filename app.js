@@ -1593,9 +1593,12 @@ function stopAccessPoll() {
 async function confirmAccessAgainstGithub() {
   var fresh = await fetchParticipantsFromGithubApi();
   if (!fresh) return 'unknown';
-  participants = fresh;
-  mergeRegisteredUsers();
-  saveParticipantsLocal();
+  if (canAdoptServerParticipants(true)) {
+    participants = fresh;
+    selfRecordCache = null;
+    mergeRegisteredUsers();
+    saveParticipantsLocal();
+  }
   return accessStateIn(fresh);
 }
 
@@ -1611,12 +1614,16 @@ async function pollAccessStatus() {
   accessCheckInFlight = true;
   var before = myRecordFingerprint();
   try {
-    var serverList = await fetchParticipantsFromPages();
     var verdict;
+    // У кого есть GitHub-ключ — сразу авторитетный источник, без задержки Pages.
+    var serverList = hasGithubWriteToken() ? null : await fetchParticipantsFromPages();
     if (serverList && accessStateIn(serverList) === 'ok') {
-      participants = serverList;
-      mergeRegisteredUsers();
-      saveParticipantsLocal();
+      if (canAdoptServerParticipants(false)) {
+        participants = serverList;
+        selfRecordCache = null;
+        mergeRegisteredUsers();
+        saveParticipantsLocal();
+      }
       verdict = 'ok';
     } else {
       verdict = await confirmAccessAgainstGithub();
@@ -1657,7 +1664,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261204h';
+const APP_VERSION = '20261205a';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -1712,12 +1719,60 @@ async function fetchParticipantsFromPages() {
   }
 }
 
+/* ================================================================
+   ЗАЩИТА НЕСОХРАНЁННЫХ ПРАВОК СПИСКА УЧАСТНИКОВ
+   ================================================================
+   Список участников перечитывается в фоне каждые 15 секунд. Копия на
+   GitHub Pages отстаёт до минуты, и раньше она подменяла собой то, что
+   администратор только что поменял: окно «Роли» или «Права» ещё
+   открыто, а список под ним уже заменён старым. Галочки ложились в
+   выброшенную копию, а на GitHub уходил прежний список без изменений.
+
+   Теперь:
+     • у кого есть GitHub-ключ, читает список через GitHub API — без
+       задержки;
+     • пока идёт сохранение, список с сервера не подменяет локальный;
+     • три минуты после своего сохранения отстающая копия Pages не
+       принимается;
+     • правка применяется к записи из текущего списка, а не к той, что
+       была на момент открытия окна.
+   ================================================================ */
+var participantsWritesPending = 0;
+var lastParticipantsWriteAt = 0;
+var PAGES_LAG_GRACE_MS = 3 * 60 * 1000;
+
+function canAdoptServerParticipants(fromApi) {
+  if (participantsWritesPending > 0) return false;
+  var sinceWrite = Date.now() - lastParticipantsWriteAt;
+  if (!fromApi && sinceWrite < PAGES_LAG_GRACE_MS) return false;
+  // GitHub API тоже может пару секунд отдавать прежнюю версию файла.
+  if (fromApi && sinceWrite < 30000) return false;
+  return true;
+}
+
+function participantById(id) {
+  return participants.filter(function(x) { return x.id === id && !isRevokedRecord(x); })[0] ||
+    participants.filter(function(x) { return x.id === id; })[0] || null;
+}
+
+function hasGithubWriteToken() {
+  var cfg = getGithubConfig();
+  return !!(cfg && cfg.token);
+}
+
 async function syncParticipantsFromGithub() {
   try {
-    var res = await fetch('./' + PARTICIPANTS_PATH + '?_=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) return; // файла ещё нет (никого не добавляли) или открыто локально — тихий фолбэк
-    var data = await res.json();
-    if (Array.isArray(data)) {
+    var data = null, fromApi = false;
+    if (hasGithubWriteToken()) {
+      data = await fetchParticipantsFromGithubApi();
+      fromApi = Array.isArray(data);
+    }
+    if (!fromApi) {
+      var res = await fetch('./' + PARTICIPANTS_PATH + '?_=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return; // файла ещё нет (никого не добавляли) или открыто локально — тихий фолбэк
+      data = await res.json();
+    }
+    if (Array.isArray(data) && canAdoptServerParticipants(fromApi)) {
       participants = data;
       selfRecordCache = null;
       mergeRegisteredUsers(); // зарегистрированные, которых ещё нет в файле, не должны пропадать из списка
@@ -1789,17 +1844,22 @@ function queueGithubWrite(key, taskFn) {
 }
 
 function syncParticipantsToGithub() {
+  participantsWritesPending++;
   return queueGithubWrite('participants', async function() {
-    var cfg = getGithubConfig();
-    if (!cfg || !cfg.token || !cfg.owner || !cfg.repo) {
-      showToast('⚠️ Сначала настройте синхронизацию с GitHub (⚙️ в разделе «Добавить»)');
+    try {
+      var cfg = getGithubConfig();
+      if (!cfg || !cfg.token || !cfg.owner || !cfg.repo) {
+        showToast('⚠️ Сохранять список участников может только тот, у кого есть GitHub-ключ (вход разработчика). Роли и права у вас не сохранились.');
+        return false;
+      }
+      var res = await putJsonToGithub(PARTICIPANTS_PATH, participants, 'Обновление списка участников (' + new Date().toLocaleString('ru-RU') + ')');
+      if (res.ok) { lastParticipantsWriteAt = Date.now(); saveParticipantsLocal(); return true; }
+      console.error('syncParticipantsToGithub error:', res.error);
+      showToast('⚠️ Не удалось сохранить список участников: ' + res.error);
       return false;
+    } finally {
+      participantsWritesPending--;
     }
-    var res = await putJsonToGithub(PARTICIPANTS_PATH, participants, 'Обновление списка участников (' + new Date().toLocaleString('ru-RU') + ')');
-    if (res.ok) { saveParticipantsLocal(); return true; }
-    console.error('syncParticipantsToGithub error:', res.error);
-    showToast('⚠️ Не удалось сохранить список участников: ' + res.error);
-    return false;
   });
 }
 
@@ -2125,6 +2185,7 @@ async function toggleOnlineUserBlock(id, name) {
     var willBlock = !p.blocked;
     var ok = await customConfirm(willBlock ? 'Закрыть доступ этому человеку?' : 'Вернуть доступ этому человеку?');
     if (!ok) return;
+    p = participantById(id) || p;
     p.blocked = willBlock;
   } else {
     var ok2 = await customConfirm('Заблокировать «' + (name || 'этого человека') + '»? Доступ к сайту для его учётной записи будет закрыт.');
@@ -4173,6 +4234,7 @@ async function renameParticipant(id) {
   }
   if (!changes.length) return;
 
+  p = participantById(id) || p; // список мог обновиться, пока было открыто окно
   p.name = name;
   p.phone = phone;
   p.telegram = newTg || null;
@@ -4218,6 +4280,7 @@ async function editParticipantPermissions(id) {
   var allow = picked.filter(function(x) { return base.indexOf(x) === -1; });
   var deny = base.filter(function(x) { return picked.indexOf(x) === -1; });
 
+  p = participantById(id) || p; // список мог обновиться, пока было открыто окно
   if (allow.length || deny.length) p.perms = { allow: allow, deny: deny };
   else delete p.perms; // ничего личного не осталось — не засоряем запись
 
@@ -4512,6 +4575,7 @@ async function editParticipantRoles(id) {
     if (!confirmed) return;
   }
 
+  p = participantById(id) || p; // список мог обновиться, пока было открыто окно
   setParticipantRoles(p, picked);
   renderParticipantsList();
   applyAdminUI(); // если роли поменяли самому себе — сразу пересобираем доступные вкладки
@@ -4599,6 +4663,7 @@ async function toggleParticipantBlock(id) {
   );
   if (!ok) return;
 
+  p = participantById(id) || p; // список мог обновиться, пока было открыто окно
   p.blocked = willBlock;
   p.blockedAt = willBlock ? Date.now() : null;
   if (willBlock) participantsFilter = 'blocked'; // заблокированный сразу "переезжает" во вкладку "Заблокированные"
@@ -4621,6 +4686,7 @@ async function removeParticipant(id) {
   if (!ok) return;
   // Запись помечается удалённой, а не стирается: иначе она вернулась бы
   // сама — учётная запись в Firebase никуда не девается.
+  victim = participantById(id) || victim;
   if (victim) {
     victim.revoked = true;
     victim.revokedAt = Date.now();
