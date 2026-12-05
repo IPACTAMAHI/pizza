@@ -314,5 +314,20 @@
       "tab:pmtbp6cdzl2wfz"
     ],
     "role": "purchase"
+  },
+  {
+    "id": "yahZa2qUafUKNUnKjbwUEnTzt3y2",
+    "login": "pereverzev",
+    "name": "Александр Переверзев",
+    "phone": "+380953053080",
+    "telegram": null,
+    "addedAt": 1796468762668,
+    "blocked": false,
+    "selfRegistered": true,
+    "venue": "venue-main",
+    "roles": [
+      "tab:main"
+    ],
+    "role": "viewer"
   }
 ]
