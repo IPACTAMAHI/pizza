@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmxab4prrmstsq",
+    "at": 1796468784759,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
+    "at": 1796468763143,
+    "id": "pmxab493bi347q",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Пицца бар",
+    "who": "Александр Переверзев",
+    "whoId": "yahZa2qUafUKNUnKjbwUEnTzt3y2"
+  },
+  {
     "id": "pmxaaejxdfxfhq",
     "at": 1796467564129,
     "who": "Разработчик Влад Грабарчук",
@@ -16,6 +34,24 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
+  },
+  {
+    "at": 1796457598528,
+    "id": "pmxa4gyf4g59cz",
+    "kind": "purchase",
+    "venue": "🏠 Route 20",
+    "what": "вкладка закупки",
+    "who": "Наталья Кириченко",
+    "whoId": "b7A5KuKJziMDQnxL1a2ghuAmHBQ2"
+  },
+  {
+    "at": 1796457596944,
+    "id": "pmxa4gx74j1tet",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Горячий цех",
+    "who": "Наталья Кириченко",
+    "whoId": "b7A5KuKJziMDQnxL1a2ghuAmHBQ2"
   },
   {
     "at": 1796457561606,
@@ -3562,41 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmujfkxzhkmx9w",
-    "at": 1790490108941,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Замес на 80шт"
-  },
-  {
-    "id": "pmujfkoycwu8ar",
-    "at": 1790490097236,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmuimh0bgwosq6",
-    "at": 1790441216476,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmui8octuft8kk",
-    "at": 1790418044658,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Пинца салями блю чиз"
   }
 ]
