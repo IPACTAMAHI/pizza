@@ -92,7 +92,10 @@
       "tab:pmtbp6cdzl2wfz"
     ],
     "role": "purchase",
-    "claimedAt": 1787986293828
+    "claimedAt": 1787986293828,
+    "revoked": true,
+    "revokedAt": 1796457450462,
+    "revokedBy": "Разработчик Влад Грабарчук"
   },
   {
     "id": "S48L-D2B4",
@@ -310,9 +313,8 @@
     "selfRegistered": true,
     "venue": "venue-main",
     "roles": [
-      "purchase",
       "tab:pmtbp6cdzl2wfz"
     ],
-    "role": "purchase"
+    "role": "viewer"
   }
 ]
