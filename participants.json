@@ -310,8 +310,9 @@
     "selfRegistered": true,
     "venue": "venue-main",
     "roles": [
+      "purchase",
       "tab:pmtbp6cdzl2wfz"
     ],
-    "role": "viewer"
+    "role": "purchase"
   }
 ]
