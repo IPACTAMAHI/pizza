@@ -1,5 +1,59 @@
 [
   {
+    "id": "pmxaaejxdfxfhq",
+    "at": 1796467564129,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "purchase",
+    "what": "вкладка закупки"
+  },
+  {
+    "id": "pmxaaeh1yscq0l",
+    "at": 1796467560406,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
+    "at": 1796457561606,
+    "id": "pmxa4g5xizmgxm",
+    "kind": "purchase",
+    "venue": "🏠 Route 20",
+    "what": "вкладка закупки",
+    "who": "Наталья Кириченко",
+    "whoId": "b7A5KuKJziMDQnxL1a2ghuAmHBQ2"
+  },
+  {
+    "at": 1796457558678,
+    "id": "pmxa4g3o74vjcg",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Горячий цех",
+    "who": "Наталья Кириченко",
+    "whoId": "b7A5KuKJziMDQnxL1a2ghuAmHBQ2"
+  },
+  {
+    "at": 1796457390303,
+    "id": "pmxa4chr342tim",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Горячий цех",
+    "who": "Наталья Кириченко",
+    "whoId": "b7A5KuKJziMDQnxL1a2ghuAmHBQ2"
+  },
+  {
+    "at": 1796457310029,
+    "id": "pmxa4art9rj1ja",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Горячий цех",
+    "who": "Наталья Кириченко",
+    "whoId": "b7A5KuKJziMDQnxL1a2ghuAmHBQ2"
+  },
+  {
     "id": "pmxa45qwsi7eig",
     "at": 1796457075580,
     "who": "Разработчик Влад Грабарчук",
@@ -3544,59 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Пинца салями блю чиз"
-  },
-  {
-    "id": "pmui8o6h2eixt0",
-    "at": 1790418036422,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmui040yf6mo72",
-    "at": 1790403659223,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Замес на 60шт"
-  },
-  {
-    "id": "pmui03uuena5f1",
-    "at": 1790403651302,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmucbh3uovgr46",
-    "at": 1790059948224,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Замес на 80шт"
-  },
-  {
-    "id": "pmucbh1c1j0qj9",
-    "at": 1790059944961,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmucaneoo8nrwz",
-    "at": 1790058562584,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Пинца маленький замес"
   }
 ]
