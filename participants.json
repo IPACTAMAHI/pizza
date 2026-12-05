@@ -289,5 +289,29 @@
     "revoked": true,
     "revokedAt": 1796392734874,
     "revokedBy": "Разработчик Влад Грабарчук"
+  },
+  {
+    "id": "b7A5KuKJziMDQnxL1a2ghuAmHBQ2",
+    "login": "natali",
+    "name": "Наталья Кириченко",
+    "phone": "+380507541218",
+    "telegram": {
+      "authDate": 1796457266,
+      "firstName": "Наташа",
+      "hash": "143cbe40ae621db9c6cfbf3124ee7ca200578571c871d86651404e1f2b33d54e",
+      "id": "1094265392",
+      "lastName": "Кириченко",
+      "photo": "https://t.me/i/userpic/320/1Wx5abdHl04dVGLZgyd2RS3HV9BcoKPfvdIt3HtxPTs.jpg",
+      "username": "",
+      "via": "telegram"
+    },
+    "addedAt": 1796457309418,
+    "blocked": false,
+    "selfRegistered": true,
+    "venue": "venue-main",
+    "roles": [
+      "tab:pmtbp6cdzl2wfz"
+    ],
+    "role": "viewer"
   }
 ]
