@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmxbiz2smn5s68",
+    "at": 1796542424806,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Закваска"
+  },
+  {
     "id": "pmxbinh6ldteax",
     "at": 1796541883581,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Замес на 80шт"
-  },
-  {
-    "id": "pmutg69jbevwtw",
-    "at": 1791095765447,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
   }
 ]
