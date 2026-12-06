@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmxc57hdfhcexa",
+    "at": 1796579768499,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Замес на 80шт"
+  },
+  {
+    "id": "pmxc57fjcm0ybt",
+    "at": 1796579766120,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmxbjfbvlx36x3",
     "at": 1796543183073,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Пинца большой замес"
-  },
-  {
-    "id": "pmuuv3xk19xj12",
-    "at": 1791181317025,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmutme5jvbcwrm",
-    "at": 1791106211227,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
   }
 ]
