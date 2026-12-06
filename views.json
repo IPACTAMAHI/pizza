@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmxbjfbvlx36x3",
+    "at": 1796543183073,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Помадоро (красный соус)"
+  },
+  {
+    "id": "pmxbjf7n4m0e2a",
+    "at": 1796543177584,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmxbiz2smn5s68",
     "at": 1796542424806,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmutgcvbo1m0dl",
-    "at": 1791096073620,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Замес на 40шт"
-  },
-  {
-    "id": "pmutg6brbewclo",
-    "at": 1791095768327,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Замес на 80шт"
   }
 ]
