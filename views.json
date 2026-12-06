@@ -1,21 +1,39 @@
 [
   {
-    "id": "pmxabcjdmscqsw",
-    "at": 1796469149722,
-    "who": "Разработчик Александр Переверзев",
-    "whoId": "yahZa2qUafUKNUnKjbwUEnTzt3y2",
+    "id": "pmxbinh6ldteax",
+    "at": 1796541883581,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
     "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
+    "kind": "recipe",
+    "what": "Замес на 80шт"
   },
   {
-    "id": "pmxabayrpbqshf",
-    "at": 1796469076357,
-    "who": "Александр Переверзев",
-    "whoId": "yahZa2qUafUKNUnKjbwUEnTzt3y2",
+    "id": "pmxbinerrr7t5r",
+    "at": 1796541880455,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
+  },
+  {
+    "at": 1796469149722,
+    "id": "pmxabcjdmscqsw",
+    "kind": "purchase",
+    "venue": "🏠 Route 20",
+    "what": "вкладка закупки",
+    "who": "Разработчик Александр Переверзев",
+    "whoId": "yahZa2qUafUKNUnKjbwUEnTzt3y2"
+  },
+  {
+    "at": 1796469076357,
+    "id": "pmxabayrpbqshf",
+    "kind": "section",
+    "venue": "🏠 Route 20",
+    "what": "Пицца бар",
+    "who": "Александр Переверзев",
+    "whoId": "yahZa2qUafUKNUnKjbwUEnTzt3y2"
   },
   {
     "id": "pmxabagjee9zgx",
@@ -3575,24 +3593,6 @@
   {
     "id": "pmutg69jbevwtw",
     "at": 1791095765447,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmuptov2lww4ey",
-    "at": 1790876603469,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Цезарь"
-  },
-  {
-    "id": "pmuptorlxl28e8",
-    "at": 1790876598981,
     "who": "Разработчик",
     "whoId": "developer",
     "venue": "🏠 Route 20",
