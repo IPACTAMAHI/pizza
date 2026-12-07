@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmxd5zpv1nsrju",
+    "at": 1796641552045,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Груша карамель"
+  },
+  {
+    "id": "pmxd5zmufuytpk",
+    "at": 1796641548135,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmxcy5dodla151",
     "at": 1796628379261,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Замес на 80шт"
-  },
-  {
-    "id": "pmuuvpf1p4mi2e",
-    "at": 1791182319469,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Пинца большой замес"
-  },
-  {
-    "id": "pmuuvmfqxwalag",
-    "at": 1791182180409,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Помадоро (красный соус)"
   }
 ]
