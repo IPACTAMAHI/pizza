@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmxdbprkq6lizs",
+    "at": 1796651165402,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Котлета бургер"
+  },
+  {
+    "id": "pmxdbpp82610oe",
+    "at": 1796651162354,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmxd5zpv1nsrju",
     "at": 1796641552045,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmuuw3zk6gf4ec",
-    "at": 1791182999238,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Замес на 40шт"
-  },
-  {
-    "id": "pmuuvta34yjhav",
-    "at": 1791182499664,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Замес на 80шт"
   }
 ]
