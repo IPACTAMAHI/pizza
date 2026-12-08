@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmxeyfs857n172",
+    "at": 1796749797029,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
+    "id": "pmxeksdddyhekh",
+    "at": 1796726869681,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmxejmsphjsoyh",
     "at": 1796724930005,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "purchase",
     "what": "вкладка закупки"
-  },
-  {
-    "id": "pmuv6ekd7t8959",
-    "at": 1791200288923,
-    "who": "Админ Александр Переверзев",
-    "whoId": "N2R6-4GHG",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmuv5cm87fu2v4",
-    "at": 1791198518407,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Цезарь"
   }
 ]
