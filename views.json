@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmxf0nr38e7cie",
+    "at": 1796753528036,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
+    "id": "pmxf0noxsx3vaf",
+    "at": 1796753525248,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Домашний майонез 1кг"
+  },
+  {
     "id": "pmxeygjovhkmh6",
     "at": 1796749832623,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Цезарь"
-  },
-  {
-    "id": "pmuva4uwph0xab",
-    "at": 1791206554489,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Крем пармеджан"
-  },
-  {
-    "id": "pmuva4pvf38ht6",
-    "at": 1791206547963,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
   }
 ]
