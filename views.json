@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmxejmsphjsoyh",
+    "at": 1796724930005,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Крем пармеджан"
+  },
+  {
     "id": "pmxejmgcoq9y3t",
     "at": 1796724913992,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Цезарь"
-  },
-  {
-    "id": "pmuv5cglmwldan",
-    "at": 1791198511114,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
   }
 ]
