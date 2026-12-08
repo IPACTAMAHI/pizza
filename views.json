@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmxf0nzgw2bv9a",
+    "at": 1796753538896,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Цезарь"
+  },
+  {
     "id": "pmxf0nr38e7cie",
     "at": 1796753528036,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmuva5cegxai5r",
-    "at": 1791206577160,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Цезарь"
   }
 ]
