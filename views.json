@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmxeygjovhkmh6",
+    "at": 1796749832623,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Домашний майонез 1кг"
+  },
+  {
     "id": "pmxeyfs857n172",
     "at": 1796749797029,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmuv6elban5s9e",
-    "at": 1791200290150,
-    "who": "Админ Александр Переверзев",
-    "whoId": "N2R6-4GHG",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
   }
 ]
