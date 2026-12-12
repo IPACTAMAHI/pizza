@@ -1664,7 +1664,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261205a';
+const APP_VERSION = '20261212a';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -3918,11 +3918,20 @@ async function syncPurchaseFromGithub() {
       var localResidualById = {};
       var localReorderById = {};
       var localStockById = {};
-      purchaseRowsFor(c.id).forEach(function(r) { localResidualById[r.id] = r.residual; localReorderById[r.id] = r.reorder; localStockById[r.id] = r.stock; });
+      var localUnitsById = {};
+      purchaseRowsFor(c.id).forEach(function(r) {
+        localResidualById[r.id] = r.residual; localReorderById[r.id] = r.reorder; localStockById[r.id] = r.stock;
+        localUnitsById[r.id] = { reorderUnit: r.reorderUnit, stockUnit: r.stockUnit };
+      });
       incomingData[c.id].forEach(function(r) {
         r.residual = (r.id in localResidualById) ? localResidualById[r.id] : '';
         r.reorder = (r.id in localReorderById) ? localReorderById[r.id] : '';
         r.stock = (r.id in localStockById && localStockById[r.id] != null) ? localStockById[r.id] : '';
+        // Выбранные на устройстве единицы дозаказа и остатков — тоже свои.
+        if (localUnitsById[r.id]) {
+          if (localUnitsById[r.id].reorderUnit) r.reorderUnit = localUnitsById[r.id].reorderUnit;
+          if (localUnitsById[r.id].stockUnit) r.stockUnit = localUnitsById[r.id].stockUnit;
+        }
       });
     });
 
@@ -8072,6 +8081,7 @@ function purchaseRowsFor(cat) {
     if (r.reorder === undefined) r.reorder = '';
     // «Остатки» для передачи — по умолчанию пусто (не 0!), см. purchaseStockValue.
     if (r.stock === undefined || r.stock === null) r.stock = '';
+    if (!r.stockUnit) r.stockUnit = r.unit || 'кг';
     // Единицу дозаказа наследуем от позиции: у штучного товара «кг» по
     // умолчанию был просто неверен. Явно выбранная единица не трогается.
     if (!r.reorderUnit) r.reorderUnit = r.unit || 'кг';
@@ -9263,6 +9273,43 @@ async function handlePurchaseReorderUnitChange(select, cat, id) {
   renderPurchaseList(); // перерисовываем, чтобы select показал новую единицу как опцию (в т.ч. в общем списке цеха)
 }
 
+/* Единица поля «📊 Остатки» — тот же список и та же «+ своя…», что у
+   «Дозаказа». */
+async function handlePurchaseStockUnitChange(select, cat, id) {
+  var row = purchaseRowsFor(cat).find(function(r) { return r.id === id; });
+  var prevUnit = row ? (row.stockUnit || row.unit || 'кг') : 'кг';
+  if (select.value === '__manage_units__') {
+    select.value = prevUnit;
+    await manageCustomUnitsModal();
+    renderPurchaseList();
+    return;
+  }
+  if (select.value !== '__custom_unit__') {
+    updatePurchaseField(cat, id, 'stockUnit', select.value);
+    syncSameRowSelects(id, 'purchase-stock-unit', select.value, select);
+    return;
+  }
+  var custom = await showModal({
+    title: 'Своя единица измерения',
+    message: 'Введите свою единицу измерения (например: л, уп, банка):',
+    withInput: true,
+    placeholder: 'например: банка'
+  });
+  custom = (custom || '').trim();
+  if (!custom) { select.value = prevUnit; return; }
+  registerCustomUnit(custom);
+  updatePurchaseField(cat, id, 'stockUnit', custom);
+  renderPurchaseList();
+}
+
+/* Одна позиция бывает на экране дважды (у поставщика и в общем списке
+   цеха) — выбор единицы показываем в обоих местах. */
+function syncSameRowSelects(rowId, cls, value, except) {
+  document.querySelectorAll('.purchase-row[data-id="' + rowId + '"] select.' + cls).forEach(function(el) {
+    if (el !== except) el.value = value;
+  });
+}
+
 // Округление "в выгодную сторону" = до ближайшего целого числа:
 // 12,1 → 12 (округление вниз), 12,6 → 13 (округление вверх).
 function roundToBuy(value) {
@@ -9326,12 +9373,20 @@ function purchaseStockValue(row) {
    него свой id и оно показывает кнопку «✅ ОК», как остаток и дозаказ. */
 function purchaseStockFieldHtml(catId, row, inHomeSearch) {
   var val = (row.stock === undefined || row.stock === null) ? '' : row.stock;
+  // Единица — своя у поля «Остатки», как у «Дозаказа»: по умолчанию та
+  // же, что у позиции, но остатки часто считают иначе (банки, упаковки).
+  var stockUnit = row.stockUnit || row.unit || 'кг';
   return '<label class="purchase-field purchase-field-stock"><span>📊 Остатки</span>' +
+    '<div class="purchase-reorder-group">' +
     '<input type="number" inputmode="decimal" step="any" min="0" class="purchase-stock" placeholder="—" value="' + escAttr(val) + '" ' +
       (inHomeSearch ? 'id="purchase-home-stock-' + row.id + '" ' : '') +
       'title="Сколько сейчас на месте — для передачи. Пусто = не посчитано, 0 = закончилось" ' +
       'oninput="autosizePurchaseInput(this); updatePurchaseField(\'' + catId + '\',\'' + row.id + '\',\'stock\',this.value)' +
       (inHomeSearch ? '; togglePurchaseHomeConfirmBtn(\'' + row.id + '\')' : '') + '">' +
+    '<select class="purchase-reorder-unit purchase-stock-unit" onchange="handlePurchaseStockUnitChange(this,\'' + catId + '\',\'' + row.id + '\')">' +
+      purchaseUnitOptionsHtml(stockUnit) +
+    '</select>' +
+    '</div>' +
   '</label>';
 }
 
@@ -9339,7 +9394,7 @@ function buildPurchaseStockLines(cat) {
   return purchaseRowsFor(cat).filter(function(r) {
     return (r.name || '').trim() && purchaseStockValue(r) !== null;
   }).map(function(r) {
-    return r.name.trim() + ' — ' + purchaseStockValue(r) + ' ' + (r.unit || '');
+    return r.name.trim() + ' — ' + purchaseStockValue(r) + ' ' + (r.stockUnit || r.unit || '');
   });
 }
 
