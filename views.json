@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmxq5krxxkqu06",
+    "at": 1797426915189,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "purchase",
+    "what": "вкладка закупки"
+  },
+  {
+    "id": "pmxq5kpr31yvtc",
+    "at": 1797426912351,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmxnmase4v3ji3",
     "at": 1797273604156,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Спайси майонез"
-  },
-  {
-    "id": "pmv2olvr9ugovl",
-    "at": 1791654126597,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmv2nxlf1dgtgo",
-    "at": 1791652993453,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Домашний майонез 1кг"
   }
 ]
