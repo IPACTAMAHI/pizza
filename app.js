@@ -1664,7 +1664,7 @@ async function pollAccessStatus() {
    Поэтому приложение сверяет себя с сервером: тянет index.html мимо
    кэша и смотрит, какую версию app.js тот подключает. Не совпало —
    перезагружаемся один раз. */
-const APP_VERSION = '20261216a';
+const APP_VERSION = '20261216b';
 const FRESH_BUILD_MARK = 'r20_reloaded_for';
 
 function reloadPage() { location.reload(); }
@@ -8203,6 +8203,7 @@ function enterPurchaseEditFor(cat) {
 function renderPurchaseHomeList() {
   var holder = $('purchase-home-list');
   if (!holder) return;
+  updateResetStockButtons();
 
   function cardHtml(c) {
     var workshopMark = '';
@@ -9041,6 +9042,69 @@ async function extractPdfText(file) {
 // того, в каком цехе/у какого поставщика открыта детальная страница), и
 // внутри детального экрана конкретного цеха/поставщика — обе вызывают
 // эту же функцию с одинаковым результатом.
+/* ================================================================
+   КНОПКА «🧹 ОЧИСТИТЬ ОСТАТКИ»
+   ================================================================
+   Крупная карточка вместо маленькой метёлки. Видна только тогда, когда
+   хоть у одной позиции любого поставщика или цеха вписано что-то в
+   «Остаток», «🔁 Дозаказ» или «📊 Остатки» (0 — тоже вписанное
+   значение). Под надписью — сколько и где, чтобы перед очисткой было
+   видно, что сотрётся. Когда всё пусто, карточки нет вовсе.
+   ================================================================ */
+function purchaseRowHasEnteredValues(r) {
+  return purchaseRowIsTouched(r) || purchaseStockValue(r) !== null;
+}
+
+function ruPlural(n, one, few, many) {
+  var m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+function purchaseFilledSummary() {
+  var rows = 0, names = [], anyWorkshop = false;
+  Object.keys(purchaseData).forEach(function(cat) {
+    var c = purchaseCategoryById(cat);
+    if (!c) return; // остатки данных удалённого цеха — не в счёт
+    var n = purchaseRowsFor(cat).filter(purchaseRowHasEnteredValues).length;
+    if (!n) return;
+    rows += n;
+    names.push(c.label);
+    if (c.builtin) anyWorkshop = true;
+  });
+  return { rows: rows, names: names, anyWorkshop: anyWorkshop };
+}
+
+function updateResetStockButtons() {
+  var sum = purchaseFilledSummary();
+  var show = sum.rows > 0 && hasPurchaseAccess();
+  var where = sum.names.length + ' ' + (anyWorkshopLabel(sum));
+  var names = sum.names.slice(0, 3).join(', ') + (sum.names.length > 3 ? ' и ещё ' + (sum.names.length - 3) : '');
+  var html = '<span class="reset-stock-ic">🧹</span>' +
+    '<span class="reset-stock-text">' +
+      '<span class="reset-stock-title">Очистить остатки</span>' +
+      '<span class="reset-stock-sub">Вписано: ' + sum.rows + ' ' + ruPlural(sum.rows, 'позиция', 'позиции', 'позиций') +
+        ' у ' + esc(where) + ' — ' + esc(names) + '</span>' +
+    '</span>' +
+    '<span class="reset-stock-go">›</span>';
+  ['purchase-reset-all-btn', 'purchase-reset-residuals-btn'].forEach(function(id) {
+    var b = $(id);
+    if (!b) return;
+    b.hidden = !show;
+    if (show) {
+      b.innerHTML = html;
+      b.title = 'Очистить «Остаток», «Дозаказ» и «Остатки» у всех позиций во всех цехах и у всех поставщиков';
+    }
+  });
+}
+
+function anyWorkshopLabel(sum) {
+  var n = sum.names.length;
+  if (sum.anyWorkshop) return ruPlural(n, 'поставщика или цеха', 'поставщиков и цехов', 'поставщиков и цехов');
+  return ruPlural(n, 'поставщика', 'поставщиков', 'поставщиков');
+}
+
 async function resetAllPurchaseStock() {
   if (!hasPurchaseAccess()) { showToast('🔒 Сбрасывать остатки может только администратор или участник с ролью «Закупка»'); return; }
   var allCats = Object.keys(purchaseData);
@@ -9086,6 +9150,7 @@ function updatePurchaseField(cat, id, field, value) {
   row[field] = value;
   savePurchaseData();
   if (PURCHASE_TEMPLATE_FIELDS[field]) schedulePurchaseSync();
+  if (field === 'residual' || field === 'reorder' || field === 'stock') updateResetStockButtons();
 }
 
 // Базовый набор единиц измерения для позиции закупки. Раньше был жёстко
@@ -9497,6 +9562,7 @@ function clearPurchaseSearchInput() {
 function renderPurchaseList() {
   var holder = $('purchase-list');
   if (!holder) return;
+  updateResetStockButtons();
   updatePurchaseCombinedSectionVisibility();
   var rows = purchaseRowsFor(currentPurchaseCategory);
   var canEditTemplate = isAdmin() && purchaseTemplateEditMode;
@@ -9505,6 +9571,9 @@ function renderPurchaseList() {
 
   var addBtn = $('purchase-add-btn');
   if (addBtn) addBtn.style.display = canEditTemplate ? '' : 'none';
+  // Без режима правки в этой панели больше ничего нет — прячем её целиком,
+  // иначе оставалась пустая полоска.
+  if (addBtn && addBtn.parentElement) addBtn.parentElement.style.display = canEditTemplate ? '' : 'none';
   var hint = $('purchase-hint');
   if (hint) {
     hint.textContent = canEditTemplate
