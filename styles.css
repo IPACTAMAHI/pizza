@@ -2534,3 +2534,24 @@
     background: rgba(176,125,43,.1); border: 1px solid rgba(176,125,43,.35);
   }
   .account-needed-note p { margin: 6px 0 10px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+  /* ===== ДЛИННЫЕ ОКНА НА ТЕЛЕФОНЕ =====
+     Окно не выше видимой части экрана (100dvh — без панелей браузера,
+     88vh на iPhone их не учитывал и низ окна уходил под панель), а если
+     содержимое длиннее — окно прокручивается целиком. Раньше при большом
+     заказе в окне рассылки кнопки оказывались ниже края экрана, и
+     добраться до них было нельзя. */
+  .modal-box {
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  /* В окне рассылки ничего не сжимается до нуля: прокручивается само окно. */
+  #send-purchase-overlay .modal-box > * { flex-shrink: 0; }
+  /* Текст заказа — с собственной прокруткой, чтобы длинный список не
+     растягивал окно на несколько экранов. */
+  #send-purchase-overlay .send-purchase-text { max-height: 38vh; max-height: 38dvh; }
+  /* Подпись с остатками — тоже с ограничением высоты. */
+  .send-purchase-stock-note { max-height: 22vh; overflow-y: auto; }
