@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmxydwixr3gte5",
+    "at": 1797924629727,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Пинца маленький замес"
+  },
+  {
     "id": "pmxydw2qhidu2r",
     "at": 1797924608729,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmv4yw6049831q",
-    "at": 1791792334948,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Помадоро (красный соус)"
   }
 ]
