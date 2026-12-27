@@ -1,5 +1,32 @@
 [
   {
+    "id": "pmy5mwofaaqoed",
+    "at": 1798363016614,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
+    "id": "pmy5jtxikc02dq",
+    "at": 1798357849580,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Помадоро (красный соус)"
+  },
+  {
+    "id": "pmy5jtsm5ds5at",
+    "at": 1798357843229,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmy5jf8rrf7r7y",
     "at": 1798357164327,
     "who": "Разработчик Влад Грабарчук",
@@ -3566,33 +3593,6 @@
   {
     "id": "pmv550tue9tvb9",
     "at": 1791802630166,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmv52acq7g70is",
-    "at": 1791798035695,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Котлета бургер"
-  },
-  {
-    "id": "pmv52a8ni8pc6o",
-    "at": 1791798030414,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
-  },
-  {
-    "id": "pmv52a7ehd33g7",
-    "at": 1791798028793,
     "who": "Разработчик",
     "whoId": "developer",
     "venue": "🏠 Route 20",
