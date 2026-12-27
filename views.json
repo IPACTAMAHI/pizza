@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmy66i7yvgyd38",
+    "at": 1798395934423,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Бургер"
+  },
+  {
+    "id": "pmy66i1simc06c",
+    "at": 1798395926418,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmy63a15ut6kcp",
     "at": 1798390513506,
     "who": "Разработчик Влад Грабарчук",
@@ -3580,23 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Пинца большой замес"
-  },
-  {
-    "id": "pmv7qsuqh2aubg",
-    "at": 1791960141977,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmv6bgtsjr2tn1",
-    "at": 1791873920467,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Замес на 60шт"
   }
 ]
