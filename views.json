@@ -1,5 +1,23 @@
 [
   {
+    "id": "pmy5ii9zkwjaji",
+    "at": 1798355626256,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Помадоро (красный соус)"
+  },
+  {
+    "id": "pmy5ii75ykneqd",
+    "at": 1798355622598,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmxyuaeris1x46",
     "at": 1797952151358,
     "who": "Разработчик Влад Грабарчук",
@@ -3577,24 +3595,6 @@
     "at": 1791797464688,
     "who": "Разработчик",
     "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
-  },
-  {
-    "id": "pmv51gwp71mq71",
-    "at": 1791796661899,
-    "who": "Админ Александр Переверзев",
-    "whoId": "N2R6-4GHG",
-    "venue": "🏠 Route 20",
-    "kind": "purchase",
-    "what": "вкладка закупки"
-  },
-  {
-    "id": "pmv51gt197hotu",
-    "at": 1791796657148,
-    "who": "Админ Александр Переверзев",
-    "whoId": "N2R6-4GHG",
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
