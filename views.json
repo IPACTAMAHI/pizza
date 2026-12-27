@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmy68dk6ep5jv6",
+    "at": 1798399076198,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "purchase",
+    "what": "вкладка закупки"
+  },
+  {
     "id": "pmy66oqkv8ozzn",
     "at": 1798396238479,
     "who": "Разработчик Влад Грабарчук",
@@ -3588,15 +3597,6 @@
     "whoId": "developer",
     "venue": "🏠 Route 20",
     "kind": "photo",
-    "what": "Замес на 40шт"
-  },
-  {
-    "id": "pmv7r9eu9jdmyw",
-    "at": 1791960914529,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
     "what": "Замес на 40шт"
   }
 ]
