@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmy62nxaxv47wb",
+    "at": 1798389482073,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "section",
+    "what": "Пицца бар"
+  },
+  {
     "id": "pmy5mwofaaqoed",
     "at": 1798363016614,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Котлета бургер"
-  },
-  {
-    "id": "pmv550tue9tvb9",
-    "at": 1791802630166,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
   }
 ]
