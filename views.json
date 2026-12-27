@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmy62o4j2re7q0",
+    "at": 1798389491438,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Крем пармеджан"
+  },
+  {
     "id": "pmy62nxaxv47wb",
     "at": 1798389482073,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmv550xd1a2ixk",
-    "at": 1791802634725,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Котлета бургер"
   }
 ]
