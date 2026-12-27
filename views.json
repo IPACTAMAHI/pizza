@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmy66oqkv8ozzn",
+    "at": 1798396238479,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Домашний майонез 1кг"
+  },
+  {
     "id": "pmy66oa5ritdn6",
     "at": 1798396217199,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "recipe",
     "what": "Замес на 40шт"
-  },
-  {
-    "id": "pmv7r9ag4gkp9n",
-    "at": 1791960908836,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "section",
-    "what": "Пицца бар"
   }
 ]
