@@ -1,5 +1,14 @@
 [
   {
+    "id": "pmy7gz5ob9ksiy",
+    "at": 1798473986939,
+    "who": "Разработчик Влад Грабарчук",
+    "whoId": "8pUCvTwD4XdW9AqaRO6Wm5sogrk2",
+    "venue": "🏠 Route 20",
+    "kind": "recipe",
+    "what": "Спайси майонез"
+  },
+  {
     "id": "pmy7gyz5mrj0wb",
     "at": 1798473978490,
     "who": "Разработчик Влад Грабарчук",
@@ -3589,14 +3598,5 @@
     "venue": "🏠 Route 20",
     "kind": "section",
     "what": "Пицца бар"
-  },
-  {
-    "id": "pmv7rjsam42i6a",
-    "at": 1791961398525,
-    "who": "Разработчик",
-    "whoId": "developer",
-    "venue": "🏠 Route 20",
-    "kind": "recipe",
-    "what": "Пинца большой замес"
   }
 ]
